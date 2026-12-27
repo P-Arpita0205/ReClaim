@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/admin.css') }}" rel="stylesheet">
+<style>
+  .rc-stu-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  .rc-stu-otp-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    background: #FFFBF0; border: 1px solid #F2D28B; border-left: 4px solid #F2A71B;
+    border-radius: 10px; padding: .7rem 1rem; margin-bottom: 1rem; font-size: .82rem; color: #3B2A00;
+  }
+  .rc-stu-tabs .nav-link {
+    font-size: .8rem; font-weight: 600; color: #5E7072; border: 0; border-bottom: 2px solid transparent;
+    border-radius: 0; padding: .45rem .85rem; background: transparent;
+  }
+  .rc-stu-tabs .nav-link.active { color: #14575C; border-bottom-color: #14575C; }
+  .rc-stu-tabs .badge { font-size: .68rem; font-weight: 600; }
+  .rc-stu-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+  .rc-stu-row {
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+    padding: .55rem .7rem; border: 1px solid #E8EEEE; border-radius: 8px; background: #F9FBFB;
+    text-decoration: none; color: #1B2E30; transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .rc-stu-row:hover { background: #F1F6F6; border-color: #C8D7D6; color: #1B2E30; }
+  .rc-stu-row-title { font-size: .8rem; font-weight: 600; color: #103F43; line-height: 1.25; }
+  .rc-stu-row-sub { font-size: .7rem; color: #6E7E80; }
+  @media (max-width: 991px) { .rc-stu-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 575px) { .rc-stu-kpi { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block main %}
+<div class="rc-admin-shell">
+  <div class="container-xl">
+    <!-- ================= Compact Welcome Header ================= -->
+    <header class="rc-adm-hero">
+      <span class="rc-adm-orb rc-adm-orb-1" aria-hidden="true"></span>
+      <span class="rc-adm-dots" aria-hidden="true"></span>
+      <div class="rc-adm-hero-inner">
+        <div class="rc-adm-hero-copy">
+          <div class="rc-adm-date"><i class="bi bi-calendar3"></i> {{ today.strftime('%a, %d %b %Y') }}</div>
+          <h1 class="rc-adm-title">Welcome back, <span>{{ current_user.name.split()[0] }}.</span></h1>
+          <p class="rc-adm-lead">
+            {{ current_user.usn }}{% if current_user.department %} &middot; {{ current_user.department }} Dept{% endif %}
+            &mdash; track your reports, AI matches, and handover claims.
+          </p>
+        </div>
+        <div class="rc-adm-hero-actions">
+          <a href="{{ url_for('items.report', item_type='lost') }}" class="btn btn-sm rc-btn-amber rc-adm-cta">
+            <i class="bi bi-plus-circle me-1"></i>Report Lost
+          </a>
+          <a href="{{ url_for('items.report', item_type='found') }}" class="btn btn-sm rc-adm-ghost">
+            <i class="bi bi-box-seam me-1"></i>Report Found
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= Approved Handover Callout (if any) ================= -->
+    {% if approved_claims %}
+    <div class="rc-stu-otp-bar">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-key-fill text-warning fs-5"></i>
+        <div>
+          <strong>{{ approved_claims|length }} claim{{ '' if approved_claims|length == 1 else 's' }} approved for handover!</strong>
+          <span class="ms-1">Open My Claims to view your one-time OTP and assigned faculty cabin.</span>
+        </div>
+      </div>
+      <a href="{{ url_for('claims.my_claims') }}" class="btn btn-sm rc-btn-amber">View Handover OTP</a>
+    </div>
+    {% endif %}
+
+    <!-- ================= Compact 4-Card KPI Row ================= -->
+    <section class="rc-stu-kpi" aria-label="Your summary">
+      <a href="#my-posts" class="rc-kpi rc-kpi-teal">
+        <div class="rc-kpi-top">
+          <span class="rc-kpi-label">Lost posts</span>
+          <span class="rc-kpi-icon"><i class="bi bi-question-circle"></i></span>
+        </div>
+        <div class="rc-kpi-num">{{ summary.lost }}</div>
+        <div class="rc-kpi-foot">Items you reported lost</div>
+      </a>
+
+      <a href="#my-posts" class="rc-kpi rc-kpi-teal">
+        <div class="rc-kpi-top">
+          <span class="rc-kpi-label">Found posts</span>
+          <span class="rc-kpi-icon"><i class="bi bi-box-seam"></i></span>
+        </div>
+        <div class="rc-kpi-num">{{ summary.found }}</div>
+        <div class="rc-kpi-foot">Items you helped return</div>
+      </a>
+
+      <a href="#my-posts" class="rc-kpi rc-kpi-amber">
+        <div class="rc-kpi-top">
+          <span class="rc-kpi-label">AI matches</span>
+          <span class="rc-kpi-icon"><i class="bi bi-stars"></i></span>
+        </div>
+        <div class="rc-kpi-num">{{ summary.matched }}</div>
+        <div class="rc-kpi-foot">{% if summary.matched %}Potential matches found{% else %}No active matches yet{% endif %}</div>
+      </a>
+
+      <a href="{{ url_for('claims.my_claims') }}" class="rc-kpi rc-kpi-amber">
+        <div class="rc-kpi-top">
+          <span class="rc-kpi-label">My claims</span>
+          <span class="rc-kpi-icon"><i class="bi bi-clipboard-check"></i></span>
+        </div>
+        <div class="rc-kpi-num">{{ summary.claims }}</div>
+        <div class="rc-kpi-foot">{% if summary.approved_claims %}{{ summary.approved_claims }} ready for handover{% else %}Track claim status &amp; OTPs{% endif %}</div>
+      </a>
+    </section>
+
+    <!-- ================= Main Workspace: Posts + Claims/Alerts ================= -->
+    <div class="row g-3" id="my-posts">
+      <!-- Left: Tabbed My Lost / My Found Posts -->
+      <div class="col-lg-8">
+        <div class="rc-panel h-100">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-2 mb-3">
+            <ul class="nav rc-stu-tabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-lost" data-bs-toggle="tab" data-bs-target="#pane-lost" type="button" role="tab">
+                  My Lost Items <span class="badge bg-light text-dark ms-1">{{ lost_items|length }}</span>
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-found" data-bs-toggle="tab" data-bs-target="#pane-found" type="button" role="tab">
+                  Items I Found <span class="badge bg-light text-dark ms-1">{{ found_items|length }}</span>
+                </button>
+              </li>
+            </ul>
+            <a href="{{ url_for('items.listing') }}" class="small fw-medium text-decoration-none">Browse all campus items &rarr;</a>
+          </div>
+
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="pane-lost" role="tabpanel">
+              {% if lost_items %}
+              <div class="row g-3">
+                {% for item in lost_items %}
+                <div class="col-6 col-md-4">{% include "items/_item_card.html" %}</div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="rc-empty">
+                <i class="bi bi-search"></i>
+                <div>
+                  <strong>No lost items reported</strong>
+                  <span>Misplaced something on campus? <a href="{{ url_for('items.report', item_type='lost') }}">Report a lost item</a> to let AI find matches.</span>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="tab-pane fade" id="pane-found" role="tabpanel">
+              {% if found_items %}
+              <div class="row g-3">
+                {% for item in found_items %}
+                <div class="col-6 col-md-4">{% include "items/_item_card.html" %}</div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="rc-empty">
+                <i class="bi bi-box-seam"></i>
+                <div>
+                  <strong>No found items reported</strong>
+                  <span>Picked up someone's belonging? <a href="{{ url_for('items.report', item_type='found') }}">Report a found item</a> and hand it over to faculty.</span>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: My Claims + Recent Notifications -->
+      <div class="col-lg-4 d-flex flex-column gap-3">
+        <div class="rc-panel">
+          <div class="rc-panel-head">
+            <div>
+              <h2 class="rc-panel-title">My claims</h2>
+              <p class="rc-panel-sub">Status &amp; handover OTPs</p>
+            </div>
+            {% if endpoint_exists('claims.my_claims') %}
+            <a href="{{ url_for('claims.my_claims') }}" class="small fw-medium text-decoration-none">View all &rarr;</a>
+            {% endif %}
+          </div>
+          {% if claims %}
+          <ul class="rc-stu-list">
+            {% for c in claims[:5] %}
+            <li>
+              <a href="{{ url_for('claims.my_claims') if c.status == 'Approved' else url_for('items.detail', item_id=c.found_item_id) }}" class="rc-stu-row">
+                <div class="min-w-0">
+                  <div class="rc-stu-row-title text-truncate">{{ c.found_item.title }}</div>
+                  <div class="rc-stu-row-sub">Claimed {{ c.created_at|timeago }}</div>
+                </div>
+                <span class="badge rounded-pill {% if c.status == 'Approved' %}bg-success{% elif c.status == 'Rejected' %}bg-danger{% elif c.status == 'Completed' %}bg-primary{% else %}bg-warning text-dark{% endif %}">
+                  {{ 'OTP Ready' if c.status == 'Approved' else c.status }}
+                </span>
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="rc-empty rc-empty-sm">
+            <i class="bi bi-clipboard-check"></i>
+            <div><strong>No claims yet</strong><span>When you claim a found item, it will appear here.</span></div>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="rc-panel">
+          <div class="rc-panel-head">
+            <div>
+              <h2 class="rc-panel-title">Recent notifications</h2>
+              <p class="rc-panel-sub">Matches, messages &amp; claim updates</p>
+            </div>
+            <a href="{{ url_for('main.notifications') }}" class="small fw-medium text-decoration-none">All &rarr;</a>
+          </div>
+          {% if recent_notes %}
+          <ul class="rc-stu-list">
+            {% for n in recent_notes %}
+            <li>
+              <a href="{{ n.link or url_for('main.notifications') }}" class="rc-stu-row">
+                <div class="min-w-0">
+                  <div class="rc-stu-row-title" style="font-weight:500;">{{ n.text }}</div>
+                  <div class="rc-stu-row-sub">{{ n.created_at|timeago }}</div>
+                </div>
+                {% if not n.is_read %}<span class="badge rounded-pill bg-warning text-dark">New</span>{% endif %}
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="rc-empty rc-empty-sm">
+            <i class="bi bi-bell"></i>
+            <div><strong>All quiet</strong><span>AI match alerts and claim updates will show up here.</span></div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

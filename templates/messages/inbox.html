@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<h2 class="rc-page-title mb-1"><i class="bi bi-chat-dots me-1"></i>Messages</h2>
+<p class="small text-muted mb-3">Chat safely in-app without sharing your phone number or e-mail.</p>
+
+{% if threads %}
+<div class="list-group rc-surface overflow-hidden">
+  {% for t in threads %}
+  <a href="{{ url_for('messages.thread', item_id=t.item.id, other_id=t.other.id) }}"
+     class="list-group-item list-group-item-action border-0 border-bottom py-3 {% if t.unread %}rc-unread{% endif %}">
+    <div class="d-flex justify-content-between align-items-center gap-3">
+      <div class="d-flex align-items-center gap-3 min-w-0">
+        <span class="rc-avatar rc-avatar-lg flex-shrink-0">{{ t.other.name[0]|upper }}</span>
+        <div class="min-w-0">
+          <div class="fw-semibold rc-text-teal">
+            {{ t.other.name.split()[0] }}
+            <span class="text-muted fw-normal small">&middot; {{ t.item.title }}</span>
+          </div>
+          <div class="small text-muted text-truncate" style="max-width: 55ch;">
+            {% if t.last.sender_id == current_user.id %}You: {% endif %}{{ t.last.body }}
+          </div>
+        </div>
+      </div>
+      <div class="text-end text-nowrap">
+        <small class="text-muted d-block">{{ t.last.created_at|nicetime }}</small>
+        {% if t.unread %}<span class="badge rounded-pill rc-badge">{{ t.unread }} new</span>{% endif %}
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="rc-surface text-center text-muted py-5">
+  <i class="bi bi-chat-square-text fs-1 rc-text-teal opacity-50"></i>
+  <p class="mt-2 mb-0">No messages yet. Open any item to message its owner or finder.</p>
+</div>
+{% endif %}
+{% endblock %}

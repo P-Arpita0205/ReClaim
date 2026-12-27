@@ -1,0 +1,54 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Admin - Categories{% endblock %}
+{% block admin_content %}
+<h2 class="rc-page-title mb-1"><i class="bi bi-tags me-2"></i>Manage Categories</h2>
+<p class="text-muted small mb-3">Mark categories like ID Card or Bank Card as sensitive to hide their photos publicly.</p>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="rc-surface p-3">
+      <h6 class="fw-semibold mb-3">Add category</h6>
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.name) }}
+        {{ field(form.is_sensitive) }}
+        <button type="submit" class="btn rc-btn-amber w-100" data-loading-text="Adding...">Add category</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="rc-surface overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Name</th><th>Privacy</th><th>Items</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for c in categories %}
+            <tr>
+              <td class="fw-medium">{{ c.name }}</td>
+              <td>
+                {% if c.is_sensitive %}<span class="badge rc-status-Matched">Sensitive (photo hidden)</span>
+                {% else %}<span class="text-muted small">Public</span>{% endif %}
+              </td>
+              <td class="small">{{ c.item_count() }}</td>
+              <td class="d-flex gap-1">
+                <form method="post" action="{{ url_for('admin.toggle_sensitive', cat_id=c.id) }}">
+                  {{ empty_form.hidden_tag() }}
+                  <button class="btn btn-sm btn-outline-teal" data-loading-text="...">Toggle privacy</button>
+                </form>
+                {% if c.item_count() == 0 %}
+                <form method="post" action="{{ url_for('admin.delete_category', cat_id=c.id) }}" onsubmit="return confirm('Delete category {{ c.name }}?');">
+                  {{ empty_form.hidden_tag() }}
+                  <button class="btn btn-sm btn-outline-danger" data-loading-text="...">Delete</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

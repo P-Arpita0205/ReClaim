@@ -1,0 +1,88 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Admin - Users{% endblock %}
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="rc-page-title mb-0"><i class="bi bi-people me-2"></i>Manage Users</h2>
+    <p class="text-muted small mb-0">Approve new student registrations and manage active accounts.</p>
+  </div>
+  <input type="search" class="form-control form-control-sm" style="width:230px"
+         placeholder="Search users..." data-table-search="#adminUsersTable" aria-label="Search users">
+</div>
+
+{% if pending_users %}
+<div class="rc-surface overflow-hidden mb-4" style="border-top: 3px solid var(--rc-amber);">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+    <h6 class="fw-semibold mb-0 rc-text-teal"><i class="bi bi-person-plus me-1"></i>Pending Student Registrations ({{ pending_users|length }})</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Name</th><th>USN</th><th>Department</th><th>E-mail</th><th>Registered</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for u in pending_users %}
+        <tr>
+          <td class="fw-medium">{{ u.name }}</td>
+          <td class="small">{{ u.usn }}</td>
+          <td class="small">{{ u.department or '—' }}</td>
+          <td class="small">{{ u.email }}</td>
+          <td class="small text-muted">{{ u.created_at|nicetime }}</td>
+          <td class="d-flex gap-2">
+            <form method="post" action="{{ url_for('admin.approve_user', user_id=u.id) }}">
+              {{ empty_form.hidden_tag() }}
+              <button class="btn btn-sm rc-btn-teal" data-loading-text="Approving..."><i class="bi bi-check2 me-1"></i>Approve</button>
+            </form>
+            <form method="post" action="{{ url_for('admin.reject_user', user_id=u.id) }}" onsubmit="return confirm('Reject registration for {{ u.name }}?');">
+              {{ empty_form.hidden_tag() }}
+              <button class="btn btn-sm btn-outline-danger" data-loading-text="Rejecting..."><i class="bi bi-x-lg me-1"></i>Reject</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="rc-surface overflow-hidden">
+  <div class="table-responsive">
+    <table id="adminUsersTable" class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Name</th><th>USN / ID</th><th>Dept &amp; Designation</th><th>E-mail</th><th>Phone</th><th>Role</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="fw-medium">{{ u.name }}</td>
+          <td class="small">{{ u.usn }}</td>
+          <td class="small">
+            {% if u.department or u.designation %}
+              {{ u.designation or '' }}{% if u.designation and u.department %} &middot; {% endif %}{{ u.department or '' }}
+              {% if u.cabin %}<div class="text-muted"><i class="bi bi-door-open me-1"></i>{{ u.cabin }}</div>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+          <td class="small">{{ u.email }}</td>
+          <td class="small">{{ u.phone or '—' }}</td>
+          <td><span class="badge {{ 'bg-dark' if u.is_admin else 'bg-secondary' }}">{{ u.role|title }}</span></td>
+          <td><span class="badge {{ 'bg-success' if u.is_active else 'bg-danger' }}">{{ 'Active' if u.is_active else 'Blocked' }}</span></td>
+          <td>
+            {% if u.id != current_user.id %}
+            <form method="post" action="{{ url_for('admin.toggle_user', user_id=u.id) }}">
+              {{ empty_form.hidden_tag() }}
+              <button class="btn btn-sm {{ 'btn-outline-danger' if u.is_active else 'btn-outline-teal' }}" data-loading-text="Updating...">
+                {{ 'Block' if u.is_active else 'Unblock' }}
+              </button>
+            </form>
+            {% else %}
+              <small class="text-muted">You</small>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

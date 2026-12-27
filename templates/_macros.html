@@ -1,0 +1,20 @@
+{# Reusable Bootstrap 5 form field macro with required indicator and inline errors. #}
+{% macro field(f, type=None, help=None) %}
+<div class="mb-3">
+  {% if f.type == 'BooleanField' %}
+    <div class="form-check">
+      {{ f(class="form-check-input") }}
+      {{ f.label(class="form-check-label") }}
+    </div>
+  {% else %}
+    <label for="{{ f.id }}" class="form-label fw-medium">
+      {{ f.label.text }}{% if f.flags.required %} <span class="rc-req-star" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {% set css = "form-select" if f.type == "SelectField" else "form-control" %}
+    {% if f.errors %}{% set css = css ~ " is-invalid" %}{% endif %}
+    {% if type %}{{ f(class=css, type=type) }}{% else %}{{ f(class=css) }}{% endif %}
+    {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+    {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+  {% endif %}
+</div>
+{% endmacro %}

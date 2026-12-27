@@ -1,0 +1,29 @@
+{# Reusable card for one item. Expects variable "item". #}
+<article class="card rc-card h-100">
+  <div class="rc-card-media">
+    <a href="{{ url_for('items.detail', item_id=item.id) }}" class="d-block h-100" aria-label="View {{ item.title }}">
+      {% if item.image_path and can_view_photo(item) %}
+        <img src="{{ url_for('items.image', item_id=item.id) }}" class="rc-card-img" alt="{{ item.title }}" loading="lazy">
+      {% elif item.image_path %}
+        <div class="rc-noimg"><i class="bi bi-eye-slash"></i><span>Photo hidden for privacy</span></div>
+      {% else %}
+        <div class="rc-noimg"><i class="bi bi-image"></i><span>No photo</span></div>
+      {% endif %}
+    </a>
+    <div class="rc-card-badges">
+      <span class="badge rounded-pill rc-pill-{{ item.item_type }}">{{ item.item_type|title }}</span>
+      <span class="badge rounded-pill rc-status-{{ item.status }}">{{ item.status }}</span>
+    </div>
+  </div>
+  <div class="card-body d-flex flex-column p-3">
+    <small class="text-muted mb-1">{{ item.category.name }}</small>
+    <h6 class="card-title fw-semibold mb-2 text-truncate" title="{{ item.title }}">{{ item.title }}</h6>
+    <div class="d-flex flex-column gap-1 small text-muted mb-3">
+      <span><i class="bi bi-geo-alt me-1"></i>{{ item.location }}</span>
+      <span><i class="bi bi-calendar3 me-1"></i>{{ item.item_date|nicedate }}</span>
+    </div>
+    <a href="{{ url_for('items.detail', item_id=item.id) }}" class="btn btn-sm btn-outline-teal mt-auto w-100 stretched-link">
+      View Details
+    </a>
+  </div>
+</article>

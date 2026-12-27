@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ReClaim{% endblock %} | ReClaim</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+
+  <!-- Bootstrap 5, Bootstrap Icons, Poppins font -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+<!-- ================= Slim White Sticky Navbar ================= -->
+<nav class="navbar navbar-expand-lg navbar-light rc-navbar sticky-top">
+  <div class="container">
+    <a class="navbar-brand" href="{{ url_for('main.index') }}">
+      <img src="{{ url_for('static', filename='reclaim-logo.svg') }}" alt="ReClaim" class="rc-logo"
+           onerror="this.style.display='none';this.nextElementSibling.classList.remove('d-none');">
+      <span class="rc-logo-fallback d-none"><i class="bi bi-search-heart-fill text-warning me-1"></i>Re<span>Claim</span></span>
+    </a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto gap-lg-1 mt-2 mt-lg-0">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}"
+             href="{{ url_for('main.index') }}">Home</a>
+        </li>
+        {% if endpoint_exists('items.listing') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'items.listing' %}active{% endif %}"
+             href="{{ url_for('items.listing') }}">Browse Items</a>
+        </li>
+        {% endif %}
+
+        {% if not current_user.is_authenticated %}
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('main.index') }}#how-it-works">How It Works</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('main.index') }}#about">About</a>
+        </li>
+        {% elif not current_user.is_admin and endpoint_exists('items.report') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'items.report' and request.view_args.get('item_type') == 'lost' %}active{% endif %}"
+             href="{{ url_for('items.report', item_type='lost') }}">Report Lost</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'items.report' and request.view_args.get('item_type') == 'found' %}active{% endif %}"
+             href="{{ url_for('items.report', item_type='found') }}">Report Found</a>
+        </li>
+        {% elif current_user.is_admin and endpoint_exists('admin.dashboard') %}
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint and request.endpoint.startswith('admin.') %}active{% endif %}"
+             href="{{ url_for('admin.dashboard') }}"><i class="bi bi-shield-lock me-1"></i>Admin Panel</a>
+        </li>
+        {% endif %}
+      </ul>
+
+      <ul class="navbar-nav align-items-lg-center gap-lg-1">
+        {% if current_user.is_authenticated %}
+          {% if not current_user.is_admin and endpoint_exists('main.dashboard') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}"
+               href="{{ url_for('main.dashboard') }}"><i class="bi bi-grid-1x2 me-1"></i>Dashboard</a>
+          </li>
+          {% endif %}
+          {% if not current_user.is_admin and endpoint_exists('claims.my_claims') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'claims.my_claims' %}active{% endif %}"
+               href="{{ url_for('claims.my_claims') }}">My Claims</a>
+          </li>
+          {% endif %}
+          {% if endpoint_exists('messages.inbox') %}
+          <li class="nav-item">
+            <a class="nav-link {% if request.endpoint and request.endpoint.startswith('messages.') %}active{% endif %}"
+               href="{{ url_for('messages.inbox') }}"><i class="bi bi-chat-dots me-1"></i>Messages
+              {% if unread_msgs %}<span class="badge rounded-pill rc-badge ms-1">{{ unread_msgs }}</span>{% endif %}</a>
+          </li>
+          {% endif %}
+
+          <!-- Notifications Dropdown -->
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle {% if request.endpoint == 'main.notifications' %}active{% endif %}"
+               href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+              <i class="bi bi-bell"></i><span class="d-lg-none ms-1">Notifications</span>
+              {% if unread_notes %}<span class="badge rounded-pill rc-badge ms-1">{{ unread_notes }}</span>{% endif %}
+            </a>
+            <div class="dropdown-menu dropdown-menu-end rc-notif-dropdown p-0 mt-2 overflow-hidden">
+              <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center bg-light">
+                <span class="fw-semibold small rc-text-teal">Notifications</span>
+                <a href="{{ url_for('main.notifications') }}" class="small text-decoration-none">View all</a>
+              </div>
+              {% if recent_notes %}
+                {% for n in recent_notes %}
+                <a href="{{ n.link or url_for('main.notifications') }}"
+                   class="dropdown-item py-2 px-3 border-bottom text-wrap small {% if not n.is_read %}rc-unread{% endif %}">
+                  <div>{{ n.text }}</div>
+                  <div class="text-muted" style="font-size:.72rem">{{ n.created_at|timeago }}</div>
+                </a>
+                {% endfor %}
+              {% else %}
+                <div class="p-3 text-center text-muted small">No notifications yet.</div>
+              {% endif %}
+              <div class="p-2 text-center bg-light">
+                <a href="{{ url_for('main.notifications') }}" class="small fw-medium text-decoration-none">Notification Centre &rarr;</a>
+              </div>
+            </div>
+          </li>
+
+          <!-- Profile Dropdown -->
+          <li class="nav-item dropdown ms-lg-1">
+            <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button"
+               data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="rc-avatar">{{ current_user.name[0]|upper }}</span>
+              <span>{{ current_user.name.split()[0] }}</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end mt-2">
+              <li class="px-3 py-2">
+                <div class="fw-semibold small text-dark">{{ current_user.name }}</div>
+                <div class="text-muted" style="font-size:.75rem">{{ current_user.usn }} &middot; {{ current_user.designation or current_user.role|title }}</div>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}"><i class="bi bi-person me-2"></i>My Profile</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}#change-password"><i class="bi bi-key me-2"></i>Change Password</a></li>
+              <li>
+                <button type="button" class="dropdown-item" id="rcPushToggle">
+                  <i class="bi bi-bell-fill me-2"></i><span id="rcPushLabel">Enable Push Alerts</span>
+                </button>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+                </form>
+              </li>
+            </ul>
+          </li>
+        {% elif endpoint_exists('auth.login') %}
+          <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Login</a></li>
+          <li class="nav-item ms-lg-2"><a class="btn rc-btn-teal btn-sm px-3" href="{{ url_for('auth.register') }}">Get Started</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= Toast Notifications ================= -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="rc-toast-stack" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+      {% set kind = category if category in ['success', 'danger', 'warning', 'info'] else 'info' %}
+      <div class="rc-toast rc-toast-{{ kind }}" role="alert" data-autoclose="{{ 'false' if kind == 'danger' else 'true' }}">
+        <i class="bi mt-1 {% if kind == 'success' %}bi-check-circle-fill text-success{% elif kind == 'danger' %}bi-exclamation-triangle-fill text-danger{% elif kind == 'warning' %}bi-exclamation-circle-fill text-warning{% else %}bi-info-circle-fill rc-text-teal{% endif %}"></i>
+        <div class="flex-grow-1 small">{{ message }}</div>
+        <button type="button" class="btn-close btn-close-sm ms-1" aria-label="Close" onclick="dismissToast(this.parentElement)"></button>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+<!-- ================= Main Content ================= -->
+<main class="flex-grow-1 rc-page-enter">
+  {% block main %}
+  <div class="container py-4">
+    {% block content %}{% endblock %}
+  </div>
+  {% endblock %}
+</main>
+
+<!-- ================= Polished Footer ================= -->
+<footer class="rc-footer mt-auto py-5">
+  <div class="container">
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-5">
+        <a class="d-inline-flex align-items-center text-decoration-none mb-2" href="{{ url_for('main.index') }}">
+          <img src="{{ url_for('static', filename='reclaim-logo.svg') }}" alt="ReClaim" class="rc-logo"
+               onerror="this.style.display='none';this.nextElementSibling.classList.remove('d-none');">
+          <span class="rc-logo-fallback d-none"><i class="bi bi-search-heart-fill text-warning me-1"></i>Re<span>Claim</span></span>
+        </a>
+        <p class="fw-semibold rc-text-teal small mb-1">{{ tagline }}</p>
+        <p class="text-muted small mb-0" style="max-width: 38ch;">
+          AI-assisted campus lost-and-found platform with private messaging and faculty-verified OTP handovers.
+        </p>
+      </div>
+      <div class="col-6 col-lg-3">
+        <h6 class="fw-semibold small text-uppercase mb-3" style="letter-spacing:.05em">Platform</h6>
+        <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+          {% if endpoint_exists('items.listing') %}
+          <li><a href="{{ url_for('items.listing') }}" class="text-muted text-decoration-none">Browse Items</a></li>
+          {% endif %}
+          {% if current_user.is_authenticated and not current_user.is_admin and endpoint_exists('items.report') %}
+          <li><a href="{{ url_for('items.report', item_type='lost') }}" class="text-muted text-decoration-none">Report Lost</a></li>
+          <li><a href="{{ url_for('items.report', item_type='found') }}" class="text-muted text-decoration-none">Report Found</a></li>
+          {% else %}
+          <li><a href="{{ url_for('auth.login') }}" class="text-muted text-decoration-none">Report Lost</a></li>
+          <li><a href="{{ url_for('auth.login') }}" class="text-muted text-decoration-none">Report Found</a></li>
+          {% endif %}
+          <li><a href="{{ url_for('main.index') }}#how-it-works" class="text-muted text-decoration-none">How It Works</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-lg-4">
+        <h6 class="fw-semibold small text-uppercase mb-3" style="letter-spacing:.05em">Trust &amp; Support</h6>
+        <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+          <li><a href="{{ url_for('main.index') }}#about" class="text-muted text-decoration-none">Privacy &amp; Safety</a></li>
+          <li><a href="{{ url_for('main.index') }}#ai-matching" class="text-muted text-decoration-none">How AI Matching Works</a></li>
+          <li><a href="{{ url_for('auth.login') if not current_user.is_authenticated else url_for('main.notifications') }}" class="text-muted text-decoration-none">Contact / Help</a></li>
+        </ul>
+      </div>
+    </div>
+    <hr class="my-4" style="border-color: var(--rc-border);">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-muted">
+      <span>&copy; ReClaim Campus Lost &amp; Found</span>
+      <span>Built for students &amp; faculty</span>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% if current_user.is_authenticated %}
+<script>
+  (function () {
+    const toggle = document.getElementById('rcPushToggle');
+    const label = document.getElementById('rcPushLabel');
+    if (!('Notification' in window)) { if (toggle) toggle.style.display = 'none'; return; }
+
+    const KEY_ENABLED = 'rc_push_enabled';
+    const KEY_SEEN = 'rc_push_seen_ids';
+    const isEnabled = () => Notification.permission === 'granted' && localStorage.getItem(KEY_ENABLED) !== 'false';
+
+    function updateLabel() {
+      if (!label) return;
+      if (Notification.permission === 'denied') label.textContent = 'Push Alerts Blocked';
+      else if (isEnabled()) label.textContent = 'Push Alerts: On';
+      else label.textContent = 'Enable Push Alerts';
+    }
+
+    async function checkNewNotifications() {
+      if (!isEnabled()) return;
+      try {
+        const res = await fetch("{{ url_for('main.latest_notifications') }}", { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const notes = await res.json();
+        const seen = new Set(JSON.parse(localStorage.getItem(KEY_SEEN) || '[]'));
+        let changed = false;
+        notes.forEach((n) => {
+          if (!seen.has(n.id)) {
+            seen.add(n.id);
+            changed = true;
+            const notif = new Notification('ReClaim', { body: n.text, icon: "{{ url_for('static', filename='favicon.svg') }}" });
+            notif.onclick = () => { window.focus(); window.location.href = n.link; };
+          }
+        });
+        if (changed) localStorage.setItem(KEY_SEEN, JSON.stringify(Array.from(seen).slice(-50)));
+      } catch (_) {}
+    }
+
+    if (toggle) {
+      toggle.addEventListener('click', async () => {
+        if (Notification.permission === 'denied') {
+          alert('Push notifications are blocked in your browser settings. Please allow them for this site.');
+          return;
+        }
+        if (Notification.permission !== 'granted') {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            localStorage.setItem(KEY_ENABLED, 'true');
+            new Notification('ReClaim', { body: 'Push notifications enabled!', icon: "{{ url_for('static', filename='favicon.svg') }}" });
+            checkNewNotifications();
+          }
+        } else {
+          localStorage.setItem(KEY_ENABLED, isEnabled() ? 'false' : 'true');
+          if (isEnabled()) checkNewNotifications();
+        }
+        updateLabel();
+      });
+    }
+
+    updateLabel();
+    if (isEnabled()) {
+      checkNewNotifications();
+      setInterval(checkNewNotifications, 15000);
+    }
+  })();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

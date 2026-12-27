@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Claim Item{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h2 class="rc-page-title mb-1"><i class="bi bi-hand-index-thumb me-1"></i>Claim "{{ item.title }}"</h2>
+    <p class="text-muted small mb-3">Answer the finder's secret question to verify ownership.</p>
+
+    <div class="rc-surface p-3 mb-3 d-flex flex-wrap gap-2">
+      <span class="rc-meta-chip"><i class="bi bi-tag"></i>{{ item.category.name }}</span>
+      <span class="rc-meta-chip"><i class="bi bi-geo-alt"></i>Found at {{ item.location }}</span>
+      <span class="rc-meta-chip"><i class="bi bi-calendar3"></i>{{ item.item_date|nicedate }}</span>
+    </div>
+
+    {% if item.handed_over_to %}
+    <div class="rc-surface p-3 mb-3 d-flex align-items-center gap-3">
+      <span class="rc-avatar rc-avatar-lg"><i class="bi bi-person-badge"></i></span>
+      <div>
+        <small class="text-muted d-block">Handed over to</small>
+        <div class="fw-semibold rc-text-teal">{{ item.handed_over_to.name }}</div>
+        <small class="text-muted">{{ item.handed_over_to.designation or 'Faculty' }}{% if item.handed_over_to.department %} &middot; {{ item.handed_over_to.department }} Dept{% endif %}{% if item.handed_over_to.cabin %} &middot; <i class="bi bi-door-open"></i> {{ item.handed_over_to.cabin }}{% endif %}</small>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="rc-surface p-4">
+      <div class="rc-callout-amber p-3 mb-4">
+        <small class="text-muted d-block mb-1"><i class="bi bi-shield-lock me-1"></i>Secret question from the finder</small>
+        <p class="fs-5 fw-semibold rc-text-teal mb-0">{{ item.secret_question }}</p>
+      </div>
+
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.answer, help="Your answer is reviewed only by the admin office.") }}
+        {{ field(form.lost_item, help="Optional: link your lost post so it is marked Returned together.") }}
+        <div class="d-flex gap-2 pt-2">
+          <button type="submit" class="btn rc-btn-amber px-4" data-loading-text="Submitting claim...">
+            <i class="bi bi-check2-circle me-1"></i>Submit claim
+          </button>
+          <a href="{{ url_for('items.detail', item_id=item.id) }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

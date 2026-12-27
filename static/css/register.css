@@ -1,0 +1,403 @@
+/* =============================================================
+   ReClaim Student Registration Page — Scoped Styles (.rc-reg-*)
+   Palette:
+     Deep Teal #14575C | Dark Teal #103F43 | Warm Amber #F2A71B
+     Canvas    #F7F8F5 | White     #FFFFFF
+     Text      #193638 | Muted     #718080 | Border     #E5EBE8
+     Success   #25845B | Error     #D9534F
+   ============================================================= */
+.rc-reg-page {
+  background-color: #F7F8F5;
+  min-height: calc(100vh - 64px);
+  padding: 2.25rem 0 3.25rem;
+}
+
+.rc-reg-card {
+  display: grid;
+  grid-template-columns: 40% 60%;
+  background: #FFFFFF;
+  border: 1px solid #E5EBE8;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(16, 63, 67, .09), 0 2px 6px rgba(16, 63, 67, .04);
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+/* ---------- Left Branding Panel (40%) ---------- */
+.rc-reg-brand {
+  position: relative;
+  overflow: hidden;
+  background-color: #14575C;
+  color: #FFFFFF;
+  padding: 2.75rem 2.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.75rem;
+}
+
+/* Subtle architectural circles in background */
+.rc-reg-brand::before,
+.rc-reg-brand::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.rc-reg-brand::before {
+  width: 320px; height: 320px;
+  top: -110px; right: -110px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .07);
+}
+.rc-reg-brand::after {
+  width: 240px; height: 240px;
+  bottom: -90px; left: -90px;
+  background: rgba(242, 167, 27, .08);
+  border: 1px solid rgba(242, 167, 27, .12);
+}
+.rc-reg-brand > * { position: relative; z-index: 1; }
+
+.rc-reg-eyebrow-light {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #F2A71B;
+  background: rgba(242, 167, 27, .14);
+  border: 1px solid rgba(242, 167, 27, .3);
+  padding: .3rem .75rem;
+  border-radius: 999px;
+}
+
+.rc-reg-brand-title {
+  color: #FFFFFF;
+  font-size: clamp(1.75rem, 2.5vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -.025em;
+  margin-bottom: .85rem;
+}
+.rc-reg-brand-title span { color: #F2A71B; }
+
+.rc-reg-brand-lead {
+  color: rgba(255, 255, 255, .82);
+  font-size: .92rem;
+  line-height: 1.65;
+  margin-bottom: 0;
+}
+
+.rc-reg-illus-wrap {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: #103F43;
+  box-shadow: 0 12px 28px rgba(8, 35, 38, .28);
+}
+.rc-reg-illus {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+}
+
+.rc-reg-trust {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+}
+.rc-reg-trust-item {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  font-size: .85rem;
+  color: rgba(255, 255, 255, .92);
+  font-weight: 500;
+}
+.rc-reg-trust-icon {
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .1);
+  color: #F2A71B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .9rem;
+  flex-shrink: 0;
+}
+
+/* ---------- Right Registration Panel (60%) ---------- */
+.rc-reg-form-panel {
+  background: #FFFFFF;
+  padding: 2.75rem 3rem;
+}
+
+.rc-reg-eyebrow-dark {
+  display: inline-block;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #14575C;
+  margin-bottom: .35rem;
+}
+.rc-reg-heading {
+  color: #193638;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  margin-bottom: .35rem;
+}
+.rc-reg-sub {
+  color: #718080;
+  font-size: .92rem;
+  margin-bottom: 1.35rem;
+}
+
+/* Subtle 2-step Progress Bar */
+.rc-reg-progress {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .65rem .9rem;
+  background: #F7F8F5;
+  border: 1px solid #E5EBE8;
+  border-radius: 10px;
+  margin-bottom: 1.75rem;
+}
+.rc-reg-pstep {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .8rem;
+  font-weight: 600;
+  color: #718080;
+  transition: color 200ms ease;
+}
+.rc-reg-pstep.is-active { color: #14575C; }
+.rc-reg-pstep.is-complete { color: #25845B; }
+.rc-reg-pdot {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: #E5EBE8;
+  color: #718080;
+  font-size: .72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.rc-reg-pstep.is-active .rc-reg-pdot { background: #14575C; color: #FFFFFF; }
+.rc-reg-pstep.is-complete .rc-reg-pdot { background: #25845B; color: #FFFFFF; }
+.rc-reg-pline {
+  flex: 1;
+  height: 2px;
+  background: #E5EBE8;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.rc-reg-pline-fill {
+  height: 100%;
+  width: 0%;
+  background: #14575C;
+  transition: width 260ms ease;
+}
+
+/* Section Headers */
+.rc-reg-sec-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .88rem;
+  font-weight: 700;
+  color: #193638;
+  padding-bottom: .5rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #E5EBE8;
+}
+.rc-reg-sec-head i { color: #14575C; }
+
+/* Modern Outlined Inputs with Subtle Left Icon */
+.rc-reg-label {
+  display: block;
+  font-size: .83rem;
+  font-weight: 600;
+  color: #193638;
+  margin-bottom: .38rem;
+}
+.rc-reg-label .rc-opt {
+  font-weight: 400;
+  color: #718080;
+  font-size: .78rem;
+}
+.rc-reg-input-wrap {
+  position: relative;
+}
+.rc-reg-input-icon {
+  position: absolute;
+  left: .85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #718080;
+  font-size: .95rem;
+  pointer-events: none;
+  transition: color 180ms ease;
+}
+.rc-reg-input-wrap .form-control,
+.rc-reg-input-wrap .form-select {
+  height: 45px;
+  padding-left: 2.5rem;
+  border: 1.5px solid #E5EBE8;
+  border-radius: 11px;
+  font-size: .9rem;
+  color: #193638;
+  background-color: #FFFFFF;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.rc-reg-input-wrap .form-control.has-toggle { padding-right: 2.75rem; }
+.rc-reg-input-wrap .form-control:focus,
+.rc-reg-input-wrap .form-select:focus {
+  border-color: #14575C;
+  box-shadow: 0 0 0 3px rgba(20, 87, 92, .12);
+}
+.rc-reg-input-wrap:focus-within .rc-reg-input-icon { color: #14575C; }
+.rc-reg-input-wrap .form-control.is-invalid,
+.rc-reg-input-wrap .form-select.is-invalid {
+  border-color: #D9534F;
+}
+.rc-reg-hint {
+  font-size: .76rem;
+  color: #718080;
+  margin-top: .3rem;
+}
+.rc-reg-error {
+  font-size: .78rem;
+  color: #D9534F;
+  font-weight: 500;
+  margin-top: .3rem;
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+/* Password Visibility Toggle */
+.rc-pw-toggle {
+  position: absolute;
+  right: .45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #718080;
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.rc-pw-toggle:hover { color: #14575C; background: #F7F8F5; }
+
+/* Password Strength Meter */
+.rc-pw-meter {
+  margin-top: .55rem;
+  margin-bottom: .35rem;
+}
+.rc-pw-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: .35rem;
+}
+.rc-pw-bar {
+  height: 4px;
+  border-radius: 4px;
+  background: #E5EBE8;
+  transition: background-color 200ms ease;
+}
+.rc-pw-bar.lvl-1 { background: #D9534F; }
+.rc-pw-bar.lvl-2 { background: #F2A71B; }
+.rc-pw-bar.lvl-3 { background: #2D9C6F; }
+.rc-pw-bar.lvl-4 { background: #25845B; }
+
+.rc-pw-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  font-size: .75rem;
+  color: #718080;
+}
+.rc-pw-checks span.is-ok { color: #25845B; font-weight: 500; }
+
+/* Primary CTA Button */
+.rc-reg-submit {
+  width: 100%;
+  height: 48px;
+  background-color: #14575C;
+  border: 1px solid #14575C;
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: .95rem;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.rc-reg-submit:hover:not(:disabled) {
+  background-color: #103F43;
+  border-color: #103F43;
+  color: #FFFFFF;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(16, 63, 67, .22);
+}
+.rc-reg-submit:active:not(:disabled) { transform: translateY(1px); }
+.rc-reg-submit .rc-btn-accent-icon { color: #F2A71B; font-size: 1.05rem; }
+
+.rc-reg-note {
+  background: #F7F8F5;
+  border: 1px solid #E5EBE8;
+  border-radius: 10px;
+  padding: .7rem .9rem;
+  font-size: .79rem;
+  color: #718080;
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+}
+.rc-reg-note i { color: #14575C; margin-top: 2px; }
+
+/* ---------- Responsive Breakpoints ---------- */
+@media (max-width: 1024px) {
+  .rc-reg-card { grid-template-columns: 42% 58%; }
+  .rc-reg-brand { padding: 2.25rem 1.75rem; }
+  .rc-reg-form-panel { padding: 2.25rem 2rem; }
+}
+@media (max-width: 900px) {
+  .rc-reg-page { padding: 1.25rem 0 2.5rem; }
+  .rc-reg-card { grid-template-columns: 1fr; border-radius: 14px; }
+  .rc-reg-brand { padding: 1.85rem 1.5rem; gap: 1.25rem; }
+  .rc-reg-illus-wrap { max-width: 360px; }
+  .rc-reg-trust { flex-direction: row; flex-wrap: wrap; gap: .75rem 1.25rem; }
+  .rc-reg-form-panel { padding: 1.85rem 1.5rem; }
+}
+@media (max-width: 480px) {
+  .rc-reg-page { padding: .75rem 0 2rem; }
+  .rc-reg-brand { padding: 1.5rem 1.15rem; }
+  .rc-reg-form-panel { padding: 1.5rem 1.15rem; }
+  .rc-reg-heading { font-size: 1.45rem; }
+  .rc-reg-progress { gap: .45rem; padding: .55rem .7rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-reg-submit:hover, .rc-reg-submit:active { transform: none !important; }
+  .rc-reg-pline-fill, .rc-pw-bar { transition: none !important; }
+}

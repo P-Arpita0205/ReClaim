@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block content %}
+{% set can_act = current_user.is_authenticated and not current_user.is_admin and not is_owner and not item.is_removed %}
+{% set steps = ['Open', 'Matched', 'Claimed', 'Returned'] %}
+{% set cur_idx = steps.index(item.status) if item.status in steps else 0 %}
+{% set tracker_pct = (cur_idx / 3 * 100) | round(1) %}
+
+{% if item.is_removed %}
+<div class="alert alert-secondary"><i class="bi bi-trash me-1"></i>This post has been removed and is not visible to other students.</div>
+{% endif %}
+
+<!-- ================= Status Progress Tracker ================= -->
+<div class="rc-surface p-3 mb-4" aria-label="Item status progress">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <span class="small fw-semibold rc-text-teal"><i class="bi bi-signpost-split me-1"></i>Item status</span>
+    <span class="badge rounded-pill rc-status-{{ item.status }}">{{ item.status }}</span>
+  </div>
+  <div class="rc-tracker">
+    <div class="rc-tracker-track">
+      <div class="rc-tracker-fill" data-target-width="{{ tracker_pct }}%"></div>
+    </div>
+    {% for s in steps %}
+      {% set i = loop.index0 %}
+      <div class="rc-tracker-step {% if i < cur_idx %}is-done{% elif i == cur_idx %}is-current{% endif %}">
+        <div class="rc-tracker-dot">
+          {% if i < cur_idx %}<i class="bi bi-check-lg"></i>{% else %}{{ loop.index }}{% endif %}
+        </div>
+        <span class="rc-tracker-label">{{ s }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ================= Item Details ================= -->
+<div class="rc-surface p-3 p-md-4 mb-4">
+  <div class="row g-4 align-items-start">
+    <div class="col-md-5">
+      {% if item.image_path and can_view_photo(item) %}
+        <img src="{{ url_for('items.image', item_id=item.id) }}" class="rc-detail-img" alt="{{ item.title }}">
+      {% elif item.image_path %}
+        <div class="rc-noimg rounded-3" style="height:280px"><i class="bi bi-eye-slash"></i>
+          <span>Photo hidden for privacy<br><small>(ID / bank card)</small></span></div>
+      {% else %}
+        <div class="rc-noimg rounded-3" style="height:280px"><i class="bi bi-image"></i><span>No photo provided</span></div>
+      {% endif %}
+    </div>
+
+    <div class="col-md-7">
+      <div class="d-flex gap-2 mb-2 flex-wrap">
+        <span class="badge rounded-pill rc-pill-{{ item.item_type }} px-3 py-2">{{ item.item_type|title }}</span>
+        <span class="badge rounded-pill rc-status-{{ item.status }} px-3 py-2">{{ item.status }}</span>
+      </div>
+      <h2 class="rc-text-teal fw-bold mb-3">{{ item.title }}</h2>
+
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="rc-meta-chip"><i class="bi bi-tag"></i>{{ item.category.name }}</span>
+        <span class="rc-meta-chip"><i class="bi bi-geo-alt"></i>{{ item.location }}</span>
+        <span class="rc-meta-chip"><i class="bi bi-calendar3"></i>{{ 'Lost' if item.is_lost else 'Found' }} {{ item.item_date|nicedate }}</span>
+      </div>
+
+      <p class="mb-3" style="white-space:pre-line">{{ item.description }}</p>
+      <p class="small text-muted mb-3"><i class="bi bi-person me-1"></i>Posted by <strong>{{ 'you' if is_owner else item.owner.name.split()[0] }}</strong> &middot; {{ item.created_at|nicetime }}</p>
+
+      {% set is_assigned_admin = current_user.is_admin and (not current_user.designation or item.handed_over_to_id == current_user.id) %}
+      {% if not item.is_lost and item.handed_over_to and (is_owner or is_assigned_admin or my_claim) %}
+      <div class="p-3 rounded-3 mb-3 small" style="background:var(--rc-teal-soft);border:1px solid var(--rc-border)">
+        <strong class="rc-text-teal"><i class="bi bi-person-badge me-1"></i>Handed over to:</strong>
+        {{ item.handed_over_to.name }} ({{ item.handed_over_to.designation or 'Faculty' }}{% if item.handed_over_to.department %}, {{ item.handed_over_to.department }} Dept{% endif %}){% if item.handed_over_to.cabin %} &middot; <i class="bi bi-door-open"></i> {{ item.handed_over_to.cabin }}{% endif %}
+      </div>
+      {% endif %}
+
+      {% if not item.is_lost and (is_owner or is_assigned_admin) %}
+      <div class="rc-callout-amber p-3 mb-3">
+        <small class="text-muted d-block mb-1"><i class="bi bi-lock me-1"></i>Visible only to {{ 'you and the assigned admin' if is_owner else 'the finder and assigned admin' }}</small>
+        <div class="small"><strong>Secret question:</strong> {{ item.secret_question }}</div>
+        <div class="small"><strong>Answer:</strong> {{ item.secret_answer }}</div>
+      </div>
+      {% endif %}
+
+      <!-- Actions -->
+      <div class="d-flex flex-wrap gap-2 pt-1">
+        {% if is_owner and item.status in ['Open', 'Matched'] and not item.is_removed %}
+          <a href="{{ url_for('items.edit', item_id=item.id) }}" class="btn btn-outline-teal"><i class="bi bi-pencil me-1"></i>Edit</a>
+          <form method="post" action="{{ url_for('items.delete', item_id=item.id) }}" onsubmit="return confirm('Delete this post?');">
+            {{ empty_form.hidden_tag() }}
+            <button class="btn btn-outline-danger" data-loading-text="Deleting..."><i class="bi bi-trash me-1"></i>Delete</button>
+          </form>
+        {% endif %}
+
+        {% if can_act and endpoint_exists('claims.new') and not item.is_lost %}
+          {% if my_claim and my_claim.status in ['Pending', 'Approved'] %}
+            <a href="{{ url_for('claims.my_claims') }}" class="btn rc-btn-teal"><i class="bi bi-hourglass-split me-1"></i>Your claim: {{ my_claim.status }}</a>
+          {% elif item.status in ['Open', 'Matched'] %}
+            <a href="{{ url_for('claims.new', item_id=item.id) }}" class="btn rc-btn-amber"><i class="bi bi-hand-index-thumb me-1"></i>This is mine — claim it</a>
+          {% endif %}
+        {% endif %}
+
+        {% if can_act and item.is_lost and item.status != 'Returned' and endpoint_exists('matches.found_this') %}
+          <button class="btn rc-btn-amber" type="button" data-bs-toggle="collapse" data-bs-target="#foundThis">
+            <i class="bi bi-megaphone me-1"></i>I found this</button>
+        {% endif %}
+
+        {% if can_act and endpoint_exists('messages.thread') %}
+          <a href="{{ url_for('messages.thread', item_id=item.id, other_id=item.user_id) }}" class="btn btn-outline-teal">
+            <i class="bi bi-chat-dots me-1"></i>Message {{ 'owner' if item.is_lost else 'finder' }}</a>
+        {% endif %}
+
+        {% if current_user.is_admin and not item.is_removed and endpoint_exists('admin.remove_item') %}
+          <form method="post" action="{{ url_for('admin.remove_item', item_id=item.id) }}" onsubmit="return confirm('Remove this post as fake/inappropriate?');">
+            {{ empty_form.hidden_tag() }}
+            <button class="btn btn-outline-danger" data-loading-text="Removing..."><i class="bi bi-flag me-1"></i>Remove post</button>
+          </form>
+        {% endif %}
+      </div>
+
+      {% if can_act and item.is_lost and endpoint_exists('matches.found_this') %}
+      <div class="collapse mt-3" id="foundThis">
+        <form method="post" action="{{ url_for('matches.found_this', item_id=item.id) }}" class="rc-callout-amber p-3">
+          {{ found_form.hidden_tag() }}
+          <label class="form-label fw-semibold rc-text-teal" for="body">{{ found_form.body.label.text }}</label>
+          {{ found_form.body(class="form-control mb-2") }}
+          <small class="text-muted d-block mb-2">The owner gets a notification and e-mail. Your phone number is never shared.</small>
+          <button class="btn rc-btn-amber" data-loading-text="Sending alert...">Alert the owner</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ================= Side-by-Side AI Matches ================= -->
+{% if is_owner or current_user.is_admin %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="rc-page-title mb-0"><i class="bi bi-cpu me-1"></i>AI Suggested Matches</h4>
+    <small class="text-muted">Comparing lost and found items side by side</small>
+  </div>
+  {% if top_matches %}<span class="badge rounded-pill rc-status-Matched px-3 py-2">Top {{ top_matches|length }}</span>{% endif %}
+</div>
+
+{% if top_matches %}
+  <div class="d-flex flex-column gap-3">
+  {% for m, other in top_matches %}
+    {% set lost_side = item if item.is_lost else other %}
+    {% set found_side = other if item.is_lost else item %}
+    {% set is_strong = m.score >= config.MATCH_STRONG_SCORE %}
+    <div class="rc-match-pair p-3">
+      <!-- Score header + breakdown + animated bar -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="rc-score {% if is_strong %}rc-score-strong{% endif %}">{{ m.score|round|int }}% match</span>
+          {% if is_strong %}<span class="badge rounded-pill rc-badge">Strong match</span>{% endif %}
+          {% if m.text_score is not none %}<span class="rc-meta-chip py-0 px-2 small"><i class="bi bi-file-text"></i>Text {{ m.text_score|round|int }}%</span>{% endif %}
+          {% if m.image_score is not none %}<span class="rc-meta-chip py-0 px-2 small"><i class="bi bi-image"></i>Photo {{ m.image_score|round|int }}%</span>{% endif %}
+        </div>
+        <small class="text-muted"><i class="bi bi-info-circle me-1"></i>{{ m.explanation }}</small>
+      </div>
+      <div class="rc-score-bar-track mb-3" role="progressbar" aria-valuenow="{{ m.score|round|int }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="rc-score-bar-fill {% if is_strong %}is-strong{% endif %}" data-target-width="{{ m.score|round(1) }}%"></div>
+      </div>
+
+      <!-- Lost vs Found side by side -->
+      <div class="row g-3 align-items-stretch mb-3">
+        {% for side_label, side_item in [('Lost', lost_side), ('Found', found_side)] %}
+        <div class="col-md-6">
+          <div class="rc-match-side d-flex gap-3 align-items-center">
+            {% if side_item.image_path and can_view_photo(side_item) %}
+              <img src="{{ url_for('items.image', item_id=side_item.id) }}" class="rc-match-thumb" alt="{{ side_item.title }}">
+            {% else %}
+              <div class="rc-match-thumb-empty"><i class="bi {{ 'bi-eye-slash' if side_item.image_path else 'bi-image' }}"></i></div>
+            {% endif %}
+            <div class="min-w-0">
+              <span class="badge rounded-pill rc-pill-{{ side_item.item_type }} mb-1">{{ side_label }}</span>
+              <h6 class="fw-semibold mb-1 text-truncate">
+                <a href="{{ url_for('items.detail', item_id=side_item.id) }}" class="text-decoration-none">{{ side_item.title }}</a>
+              </h6>
+              <small class="text-muted d-block"><i class="bi bi-geo-alt me-1"></i>{{ side_item.location }} &middot; {{ side_item.item_date|nicedate }}</small>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Actions -->
+      {% if is_owner %}
+      <div class="d-flex flex-wrap gap-2">
+        {% if item.is_lost and other.status in ['Open', 'Matched'] and endpoint_exists('claims.new') %}
+          <a href="{{ url_for('claims.new', item_id=other.id, lost_id=item.id) }}" class="btn btn-sm rc-btn-amber">
+            <i class="bi bi-hand-index-thumb me-1"></i>Claim this item
+          </a>
+        {% endif %}
+        {% if endpoint_exists('messages.thread') %}
+          <a href="{{ url_for('messages.thread', item_id=other.id if item.is_lost else item.id, other_id=other.user_id) }}" class="btn btn-sm btn-outline-teal">
+            <i class="bi bi-chat-dots me-1"></i>Message
+          </a>
+        {% endif %}
+        {% if endpoint_exists('matches.hide') %}
+        <form method="post" action="{{ url_for('matches.hide', match_id=m.id) }}" class="ms-auto">
+          {{ empty_form.hidden_tag() }}
+          <button class="btn btn-sm btn-outline-secondary" data-loading-text="Hiding..."><i class="bi bi-x-lg me-1"></i>Not my item</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="rc-surface p-4 text-center text-muted">
+    <i class="bi bi-cpu fs-2 rc-text-teal opacity-50"></i>
+    <h6 class="mt-2 mb-1">No matches yet</h6>
+    <p class="small mb-0">We will notify you automatically when a similar item is posted.</p>
+  </div>
+{% endif %}
+{% endif %}
+{% endblock %}

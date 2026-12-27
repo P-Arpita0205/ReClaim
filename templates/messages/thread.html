@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Chat with {{ other.name.split()[0] }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="rc-page-title mb-0"><i class="bi bi-chat-dots me-2"></i>Messages</h2>
+    <small class="text-muted">Private in-app chat — phone numbers and emails are never shared.</small>
+  </div>
+  <a href="{{ url_for('messages.inbox') }}" class="btn btn-sm btn-outline-teal d-md-none"><i class="bi bi-arrow-left me-1"></i>All conversations</a>
+</div>
+
+<div class="rc-chat-shell">
+  <div class="row g-0">
+    <!-- Conversation Sidebar (desktop) -->
+    <aside class="col-md-4 rc-chat-sidebar d-none d-md-block" aria-label="Conversations">
+      <div class="px-3 py-2 border-bottom bg-light small fw-semibold rc-text-teal">Conversations</div>
+      {% if threads %}
+        {% for t in threads %}
+        <a href="{{ url_for('messages.thread', item_id=t.item.id, other_id=t.other.id) }}"
+           class="rc-chat-thread-link {% if t.item.id == item.id and t.other.id == other.id %}is-active{% endif %}">
+          <span class="rc-avatar rc-avatar-lg flex-shrink-0">{{ t.other.name[0]|upper }}</span>
+          <div class="min-w-0 flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center gap-1">
+              <span class="fw-semibold small text-truncate">{{ t.other.name.split()[0] }}</span>
+              <small class="text-muted" style="font-size:.7rem">{{ t.last.created_at|timeago }}</small>
+            </div>
+            <div class="small text-muted text-truncate">{{ t.item.title }}</div>
+          </div>
+          {% if t.unread %}<span class="badge rounded-pill rc-badge">{{ t.unread }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      {% else %}
+        <div class="p-3 small text-muted text-center">Active conversation</div>
+      {% endif %}
+    </aside>
+
+    <!-- Active Chat Panel -->
+    <section class="col-md-8 d-flex flex-column">
+      <div class="px-3 py-3 border-bottom d-flex justify-content-between align-items-center gap-2 bg-white">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <span class="rc-avatar rc-avatar-lg flex-shrink-0">{{ other.name[0]|upper }}</span>
+          <div class="min-w-0">
+            <div class="fw-semibold rc-text-teal">{{ other.name.split()[0] }}</div>
+            <small class="text-muted d-block text-truncate">
+              About: <a href="{{ url_for('items.detail', item_id=item.id) }}" class="text-decoration-none">{{ item.title }}</a> ({{ item.item_type|title }})
+            </small>
+          </div>
+        </div>
+        <a href="{{ url_for('items.detail', item_id=item.id) }}" class="btn btn-sm btn-outline-teal text-nowrap">View Item</a>
+      </div>
+
+      <div class="rc-chat flex-grow-1" id="chatBox">
+        {% if messages %}
+          {% for m in messages %}
+          <div class="rc-msg {{ 'rc-msg-me' if m.sender_id == current_user.id else 'rc-msg-them' }}">
+            <div style="white-space:pre-line">{{ m.body }}</div>
+            <small class="d-flex align-items-center justify-content-end gap-1 mt-1 {{ 'text-white-50' if m.sender_id == current_user.id else 'text-muted' }}" style="font-size:.7rem">
+              <span>{{ m.created_at|nicetime }}</span>
+              {% if m.sender_id == current_user.id %}
+                <i class="bi {{ 'bi-check2-all' if m.is_read else 'bi-check2' }}" title="{{ 'Read' if m.is_read else 'Sent' }}"></i>
+              {% endif %}
+            </small>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-center text-muted my-5">
+            <i class="bi bi-chat-dots fs-1 rc-text-teal opacity-50"></i>
+            <p class="small mt-2 mb-0">No messages yet. Say hello below!</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <form method="post" class="p-3 border-top bg-white">
+        {{ form.hidden_tag() }}
+        <div class="d-flex gap-2">
+          {{ form.body(class="form-control", aria_label="Message") }}
+          <button type="submit" class="btn rc-btn-amber align-self-end px-3 text-nowrap" data-loading-text="Sending...">
+            <i class="bi bi-send me-1"></i>Send
+          </button>
+        </div>
+        {% for e in form.body.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const box = document.getElementById("chatBox");
+  if (box) box.scrollTop = box.scrollHeight;
+</script>
+{% endblock %}

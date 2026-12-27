@@ -1,0 +1,119 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Admin - Claims{% endblock %}
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="rc-page-title mb-0"><i class="bi bi-clipboard-check me-2"></i>Claims &amp; Handover</h2>
+    <p class="text-muted small mb-0">Verify secret-question answers and enter claimant OTPs at handover.</p>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-4 gap-2">
+  {% for t in ['Pending', 'Approved', 'Completed', 'Rejected'] %}
+  <li class="nav-item">
+    <a class="btn btn-sm {% if tab == t %}rc-btn-teal{% else %}btn-outline-teal{% endif %}"
+       href="{{ url_for('admin.claims', status=t) }}">{{ t }}</a>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if claims %}
+<div class="rc-surface overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Claimant</th>
+          <th>Secret Q &amp; Answers</th>
+          <th style="min-width: 240px;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in claims %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {% if c.found_item.image_path %}
+                <img src="{{ url_for('items.image', item_id=c.found_item_id) }}" class="rc-match-thumb" style="width:48px;height:48px" alt="{{ c.found_item.title }}">
+              {% else %}
+                <div class="rc-match-thumb-empty" style="width:48px;height:48px"><i class="bi bi-image"></i></div>
+              {% endif %}
+              <div>
+                <a href="{{ url_for('items.detail', item_id=c.found_item_id) }}" class="fw-semibold text-decoration-none d-block">{{ c.found_item.title }}</a>
+                <small class="text-muted d-block">{{ c.created_at|nicetime }}</small>
+                {% if c.found_item.handed_over_to %}
+                  <small class="rc-text-teal"><i class="bi bi-person-badge me-1"></i>{{ c.found_item.handed_over_to.name }} ({{ c.found_item.handed_over_to.department }})</small>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="fw-medium">{{ c.claimant.name }}</div>
+            <small class="text-muted d-block">{{ c.claimant.usn }}</small>
+            <small class="text-muted d-block">{{ c.claimant.email }}</small>
+            {% if c.claimant.phone %}<small class="text-muted">{{ c.claimant.phone }}</small>{% endif %}
+          </td>
+          <td class="small">
+            <div><strong>Q:</strong> {{ c.found_item.secret_question }}</div>
+            <div><strong>Expected:</strong> <span class="rc-text-teal fw-semibold">{{ c.found_item.secret_answer }}</span></div>
+            <div><strong>Claimant:</strong> <span class="fw-semibold">{{ c.answer }}</span></div>
+            {% if c.lost_item %}
+              <div class="mt-1"><a href="{{ url_for('items.detail', item_id=c.lost_item_id) }}">Linked lost post</a></div>
+            {% endif %}
+          </td>
+          <td>
+            {% if tab == 'Pending' %}
+              <form method="post" action="{{ url_for('admin.approve_claim', claim_id=c.id) }}" class="mb-2">
+                {{ decision_form.hidden_tag() }}
+                <div class="input-group input-group-sm">
+                  <input type="text" name="admin_note" class="form-control" placeholder="Note (optional)">
+                  <button class="btn rc-btn-teal text-nowrap" data-loading-text="Approving..."><i class="bi bi-check2 me-1"></i>Approve</button>
+                </div>
+              </form>
+              <form method="post" action="{{ url_for('admin.reject_claim', claim_id=c.id) }}">
+                {{ decision_form.hidden_tag() }}
+                <div class="input-group input-group-sm">
+                  <input type="text" name="admin_note" class="form-control" placeholder="Reason (optional)">
+                  <button class="btn btn-outline-danger text-nowrap" data-loading-text="Rejecting..."><i class="bi bi-x-lg me-1"></i>Reject</button>
+                </div>
+              </form>
+
+            {% elif tab == 'Approved' %}
+              {# OTP is NEVER shown on admin pages — claimant presents it at handover #}
+              {% if c.otp_attempts >= config.OTP_MAX_ATTEMPTS %}
+                <div class="text-danger small fw-semibold mb-2"><i class="bi bi-lock me-1"></i>OTP locked ({{ c.otp_attempts }} failed tries).</div>
+              {% else %}
+                <form method="post" action="{{ url_for('admin.handover', claim_id=c.id) }}" class="mb-2">
+                  {{ otp_form.hidden_tag() }}
+                  <div class="input-group input-group-sm">
+                    <input type="text" name="otp" maxlength="6" pattern="\d{6}" required class="form-control" placeholder="6-digit OTP">
+                    <button class="btn rc-btn-amber text-nowrap" data-loading-text="Verifying..."><i class="bi bi-key me-1"></i>Verify</button>
+                  </div>
+                </form>
+                <small class="text-muted d-block mb-1">{{ config.OTP_MAX_ATTEMPTS - c.otp_attempts }} tries remaining</small>
+              {% endif %}
+              <form method="post" action="{{ url_for('admin.regenerate_otp', claim_id=c.id) }}">
+                {{ empty_form.hidden_tag() }}
+                <button class="btn btn-sm btn-outline-secondary w-100" data-loading-text="Regenerating...">Regenerate OTP</button>
+              </form>
+
+            {% else %}
+              <span class="badge rounded-pill {% if tab == 'Completed' %}bg-success{% else %}bg-danger{% endif %}">{{ tab }}</span>
+              {% if c.admin_note %}<div class="small text-muted mt-1">{{ c.admin_note }}</div>{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="rc-surface text-center py-5 px-3">
+  <i class="bi bi-clipboard-check fs-1 rc-text-teal opacity-50"></i>
+  <h6 class="mt-2 mb-1">No {{ tab|lower }} claims</h6>
+  <p class="text-muted small mb-0">Claims in this stage will appear here automatically.</p>
+</div>
+{% endif %}
+{% endblock %}

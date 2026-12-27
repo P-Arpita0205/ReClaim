@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% set editing = item is defined %}
+{% block title %}{{ 'Edit' if editing else 'Report' }} {{ item_type|title }} Item{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="mb-3">
+      <span class="badge rounded-pill rc-pill-{{ item_type }} mb-2">{{ item_type|title }} Report</span>
+      <h2 class="rc-page-title mb-1">
+        {% if item_type == 'lost' %}<i class="bi bi-question-circle me-1"></i>{% else %}<i class="bi bi-box-seam me-1"></i>{% endif %}
+        {{ 'Edit' if editing else 'Report a' }} {{ item_type }} item
+      </h2>
+      <p class="text-muted small mb-0">Provide clear details so ReClaim's AI can find accurate matches.</p>
+    </div>
+
+    {% if form.errors %}
+    <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>Please fix the highlighted fields below before submitting.</span>
+    </div>
+    {% endif %}
+
+    <div class="rc-surface p-4">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {{ form.hidden_tag() }}
+
+        <!-- Group 1: Item details -->
+        <div class="rc-form-section">
+          <div class="rc-form-section-title"><i class="bi bi-card-text"></i>1. Item details</div>
+          {{ field(form.title) }}
+          {{ field(form.description, help="Mention colour, brand, size, stickers, or unique marks.") }}
+          {{ field(form.category) }}
+        </div>
+
+        <!-- Group 2: Where, when & photo -->
+        <div class="rc-form-section">
+          <div class="rc-form-section-title"><i class="bi bi-geo-alt"></i>2. Location, date &amp; photo</div>
+          <div class="row">
+            <div class="col-md-6">{{ field(form.location) }}</div>
+            <div class="col-md-6">{{ field(form.item_date, type="date",
+                 help="When did you " ~ ('lose' if item_type == 'lost' else 'find') ~ " it?") }}</div>
+          </div>
+
+          {% if item_type == 'lost' %}
+            {% set photo_help = "Optional. An older photo of your item improves AI matching." %}
+          {% else %}
+            {% set photo_help = "Required. JPG, PNG or WEBP, max 5 MB." %}
+          {% endif %}
+          {% if editing and item.image_path %}{% set photo_help = "Leave empty to keep the current photo." %}{% endif %}
+          {{ field(form.photo, help=photo_help) }}
+
+          <div id="photoPreviewWrap" class="d-none mb-2">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <small class="text-muted">Photo preview:</small>
+              <button type="button" id="photoRemoveBtn" class="btn btn-sm btn-outline-danger py-0 px-2">
+                <i class="bi bi-x-lg me-1"></i>Remove photo
+              </button>
+            </div>
+            <img id="photoPreview" class="rc-preview-img" alt="Selected photo preview">
+          </div>
+          <p class="small text-muted mb-0"><i class="bi bi-eye-slash me-1"></i>Photos of <strong>ID cards</strong> and
+            <strong>bank cards</strong> are automatically hidden from public listings.</p>
+        </div>
+
+        {% if item_type == 'found' %}
+        <!-- Group 3: Handed over to & Owner verification -->
+        <div class="rc-form-section">
+          <div class="rc-form-section-title"><i class="bi bi-person-check"></i>3. Handed over to &amp; owner verification</div>
+          {{ field(form.handed_over_to, help="Select the faculty member you handed this found item over to.") }}
+          <div class="rc-callout-amber p-3">
+            <p class="small text-muted mb-3">Ask a question only the true owner would know. Claimants must answer it
+              and the respective faculty admin reviews it. Do not reveal the answer in the public description.</p>
+            {{ field(form.secret_question) }}
+            {{ field(form.secret_answer) }}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2 pt-2">
+          <button type="submit" class="btn rc-btn-amber px-4" data-loading-text="Running AI matching...">
+            <i class="bi bi-check2 me-1"></i>{{ 'Save changes' if editing else 'Post item' }}
+          </button>
+          <a href="{{ url_for('items.detail', item_id=item.id) if editing else url_for('main.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const input = document.querySelector('input[type="file"]');
+  const wrap = document.getElementById('photoPreviewWrap');
+  const preview = document.getElementById('photoPreview');
+  const removeBtn = document.getElementById('photoRemoveBtn');
+  if (input && wrap && preview) {
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (file && file.type.startsWith('image/')) {
+        preview.src = URL.createObjectURL(file);
+        wrap.classList.remove('d-none');
+      } else {
+        wrap.classList.add('d-none');
+      }
+    });
+    if (removeBtn) {
+      removeBtn.addEventListener('click', () => {
+        input.value = '';
+        preview.src = '';
+        wrap.classList.add('d-none');
+      });
+    }
+  }
+</script>
+{% endblock %}

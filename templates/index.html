@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block main %}
+{% set lost_url = url_for('items.report', item_type='lost') if (current_user.is_authenticated and not current_user.is_admin) else (url_for('items.listing', type='lost') if current_user.is_authenticated else url_for('auth.login')) %}
+{% set found_url = url_for('items.report', item_type='found') if (current_user.is_authenticated and not current_user.is_admin) else (url_for('items.listing', type='found') if current_user.is_authenticated else url_for('auth.login')) %}
+
+<!-- ================= 1. LIGHT EDITORIAL HERO ================= -->
+<section class="rc-home-hero">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <!-- Left Column -->
+      <div class="col-lg-6">
+        <span class="rc-eyebrow rc-home-eyebrow mb-3">The smarter way to find what's lost</span>
+        <h1 class="rc-home-title mb-3">
+          Lost something on campus?<br>
+          <span class="rc-text-teal">Let's bring it</span> <span class="rc-title-accent">back.</span>
+        </h1>
+        <p class="rc-home-lead mb-4">
+          From misplaced essentials to forgotten belongings, ReClaim helps students and faculty
+          reconnect with lost items through intelligent matching and verified campus handovers.
+        </p>
+
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <a href="{{ lost_url }}" class="btn rc-btn-amber rc-hero-btn">
+            <i class="bi bi-question-circle me-2"></i>Report Lost Item
+          </a>
+          <a href="{{ found_url }}" class="btn rc-btn-teal rc-hero-btn">
+            <i class="bi bi-box-seam me-2"></i>Report Found Item
+          </a>
+        </div>
+
+        <p class="small text-muted mb-0">
+          AI-assisted matching &bull; Campus-wide discovery &bull; Secure handovers
+        </p>
+      </div>
+
+      <!-- Right Column: Bespoke 3D Editorial Illustration -->
+      <div class="col-lg-6 text-center">
+        <div class="rc-art-stage">
+          <img src="{{ url_for('static', filename='images/hero/reclaim-hero-art.jpg') }}"
+               alt="Playful floating collection of everyday campus belongings with a magnifying glass"
+               class="rc-hero-art img-fluid">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2. QUICK ACTION PANELS ================= -->
+<section class="rc-band-bg py-4">
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="rc-action-panel rc-action-lost h-100 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+          <div>
+            <span class="rc-eyebrow rc-text-amber mb-1">Lost Something?</span>
+            <h5 class="fw-bold mb-1">Report a missing item</h5>
+            <p class="small text-muted mb-0">Tell us what you've misplaced. ReClaim will help discover potential matches.</p>
+          </div>
+          <a href="{{ lost_url }}" class="btn rc-btn-amber text-nowrap align-self-start align-self-sm-center">Report Lost Item</a>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="rc-action-panel rc-action-found h-100 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+          <div>
+            <span class="rc-eyebrow rc-text-teal mb-1">Found Something?</span>
+            <h5 class="fw-bold mb-1">Log a found item</h5>
+            <p class="small text-muted mb-0">Help someone recover their belongings by reporting what you've found.</p>
+          </div>
+          <a href="{{ found_url }}" class="btn rc-btn-teal text-nowrap align-self-start align-self-sm-center">Report Found Item</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3. LIVE STATISTICS STRIP ================= -->
+<section class="rc-stats-strip" aria-label="Live campus statistics">
+  <div class="container">
+    <div class="row g-0">
+      <div class="col-md-4 rc-stat-cell">
+        <i class="bi bi-question-circle fs-4 rc-text-teal"></i>
+        <div>
+          <div class="rc-stat-num">{{ stats.lost }}</div>
+          <div class="small text-muted">Lost Items Reported</div>
+        </div>
+      </div>
+      <div class="col-md-4 rc-stat-cell">
+        <i class="bi bi-box-seam fs-4 rc-text-teal"></i>
+        <div>
+          <div class="rc-stat-num">{{ stats.found }}</div>
+          <div class="small text-muted">Found Items Reported</div>
+        </div>
+      </div>
+      <div class="col-md-4 rc-stat-cell">
+        <i class="bi bi-check2-circle fs-4 rc-text-amber"></i>
+        <div>
+          <div class="rc-stat-num rc-text-amber">{{ stats.returned }}</div>
+          <div class="small text-muted">Successfully Returned</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 4. EXPLORE CAMPUS HOTSPOTS ================= -->
+<section class="rc-band-bg py-5">
+  <div class="container py-2">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="rc-eyebrow rc-text-amber mb-2">Where things go missing</span>
+        <h2 class="rc-page-title mb-1">Explore campus hotspots</h2>
+        <p class="text-muted small mb-0">Jump straight to active lost &amp; found listings by location.</p>
+      </div>
+      {% if endpoint_exists('items.listing') %}
+        <a href="{{ url_for('items.listing') }}" class="btn btn-sm btn-outline-teal">
+          Browse All Locations <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      {% endif %}
+    </div>
+
+    <div class="row g-3">
+      {% for loc, icon, hint in [
+        ('Library', 'bi-book', 'Study desks, reading halls & book drops'),
+        ('Canteen', 'bi-cup-hot', 'Lunch tables, counters & seating area'),
+        ('CSE Block', 'bi-laptop', 'Computer labs, classrooms & corridors'),
+        ('Auditorium', 'bi-mic', 'Event seating, stage & foyer benches'),
+        ('Sports Ground', 'bi-trophy', 'Courts, pavilion & outdoor benches'),
+        ('Hostel', 'bi-building', 'Common rooms, mess & entry gates')
+      ] %}
+      <div class="col-6 col-lg-4">
+        <a href="{{ url_for('items.listing', location=loc) if current_user.is_authenticated else url_for('auth.login') }}"
+           class="rc-hotspot-card text-decoration-none h-100">
+          <div class="rc-hotspot-icon"><i class="bi {{ icon }}"></i></div>
+          <div class="min-w-0 flex-grow-1">
+            <div class="fw-semibold text-dark d-flex align-items-center justify-content-between">
+              <span>{{ loc }}</span>
+              <i class="bi bi-arrow-up-right small rc-hotspot-arrow"></i>
+            </div>
+            <small class="text-muted d-block text-truncate">{{ hint }}</small>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ================= 5. HOW IT WORKS (3 CONNECTED STEPS) ================= -->
+<section id="how-it-works" class="rc-band-white py-5">
+  <div class="container py-2">
+    <div class="mb-5" style="max-width: 52ch;">
+      <span class="rc-eyebrow rc-text-amber mb-2">How It Works</span>
+      <h2 class="rc-page-title mb-0">Finding lost belongings shouldn't be complicated.</h2>
+    </div>
+
+    <div class="rc-steps-row">
+      <div class="rc-steps-connector d-none d-lg-block" aria-hidden="true"></div>
+      <div class="row g-4">
+        {% for num, title, desc, icon, accent in [
+          ('01', 'Report', 'Share details about the item you\'ve lost or found.', 'bi-camera', ''),
+          ('02', 'Discover', 'Our AI analyses images, descriptions and campus information to identify potential matches.', 'bi-search', 'is-amber'),
+          ('03', 'Reclaim', 'Verify ownership and arrange a secure handover through authorised faculty.', 'bi-shield-check', '')
+        ] %}
+        <div class="col-lg-4">
+          <div class="rc-step-node rc-reveal rc-reveal-delay-{{ loop.index }}">
+            <div class="d-flex align-items-center gap-3 mb-3">
+              <span class="rc-step-badge {{ accent }}">{{ num }}</span>
+              <i class="bi {{ icon }} fs-5 rc-text-teal"></i>
+            </div>
+            <h5 class="fw-bold mb-2">{{ num }} &mdash; {{ title }}</h5>
+            <p class="text-muted small mb-0">{{ desc }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 6. AI MATCHING SECTION ================= -->
+<section id="ai-matching" class="rc-band-bg py-5">
+  <div class="container py-2">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-5">
+        <span class="rc-eyebrow rc-text-teal mb-2">Intelligent Matching</span>
+        <h2 class="rc-page-title mb-3">More than just a lost-and-found board.</h2>
+        <p class="text-muted mb-4">
+          ReClaim combines visual intelligence and contextual information to discover potential
+          connections between lost and found belongings.
+        </p>
+
+        <div class="row g-2 mb-4">
+          {% for icon, label in [
+            ('bi-image', 'Image similarity'),
+            ('bi-file-text', 'Description similarity'),
+            ('bi-tag', 'Item attributes'),
+            ('bi-geo-alt', 'Campus location compatibility'),
+            ('bi-calendar3', 'Date compatibility')
+          ] %}
+          <div class="col-sm-6">
+            <div class="d-flex align-items-center gap-2 small fw-medium">
+              <i class="bi {{ icon }} rc-text-teal"></i>
+              <span>{{ label }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <p class="small text-muted border-start border-3 ps-3 mb-0" style="border-color: var(--rc-amber) !important;">
+          <strong class="text-dark">Human verification is always required.</strong> AI suggests potential
+          matches to save time, while ownership is confirmed by answering the secret question and verifying with faculty.
+        </p>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="rc-story-frame">
+          <img src="{{ url_for('static', filename='images/hero/reclaim-ai-story.jpg') }}"
+               alt="Illustration showing an item reported, matched via AI, and safely returned"
+               class="img-fluid w-100 d-block rounded-3">
+          <div class="row g-2 text-center pt-3 mt-2 border-top small">
+            <div class="col-4">
+              <span class="fw-semibold rc-text-teal d-block">1. Capture</span>
+              <span class="text-muted" style="font-size:.76rem">Photo or text</span>
+            </div>
+            <div class="col-4">
+              <span class="fw-semibold rc-text-amber d-block">2. Smart Match</span>
+              <span class="text-muted" style="font-size:.76rem">Visual + campus context</span>
+            </div>
+            <div class="col-4">
+              <span class="fw-semibold rc-text-teal d-block">3. Safe Return</span>
+              <span class="text-muted" style="font-size:.76rem">Faculty cabin + OTP</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 7. TRUST AND SAFETY SECTION ================= -->
+<section id="about" class="rc-band-white py-5">
+  <div class="container py-2">
+    <div class="mb-4" style="max-width: 54ch;">
+      <span class="rc-eyebrow rc-text-amber mb-2">Trust &amp; Safety</span>
+      <h2 class="rc-page-title mb-0">Your belongings. Your privacy. Our priority.</h2>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="rc-trust-block h-100">
+          <div class="rc-trust-icon mb-3"><i class="bi bi-person-check"></i></div>
+          <h5 class="fw-semibold mb-2">Verified Handovers</h5>
+          <p class="text-muted small mb-0">Ownership is reviewed by your department faculty admin before the item is handed over.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="rc-trust-block h-100">
+          <div class="rc-trust-icon mb-3"><i class="bi bi-chat-lock"></i></div>
+          <h5 class="fw-semibold mb-2">Private Communication</h5>
+          <p class="text-muted small mb-0">Communicate through ReClaim without publicly exposing personal contact details.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="rc-trust-block h-100">
+          <div class="rc-trust-icon is-amber mb-3"><i class="bi bi-key"></i></div>
+          <h5 class="fw-semibold mb-2">Secure OTP Verification</h5>
+          <p class="text-muted small mb-0">Complete authorised handovers using a secure single-use 6-digit verification code.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 8. LIGHT FINAL CALL TO ACTION ================= -->
+<section class="rc-band-bg py-5">
+  <div class="container py-2">
+    <div class="rc-closing-cta text-center">
+      <span class="rc-eyebrow rc-text-amber mb-2">{{ tagline }}</span>
+      <h2 class="rc-page-title mb-2">Every lost item deserves a second chance.</h2>
+      <p class="text-muted mx-auto mb-4" style="max-width: 52ch;">
+        Help your campus become a place where lost belongings find their way home.
+      </p>
+      <div class="d-flex flex-wrap justify-content-center gap-3">
+        <a href="{{ lost_url }}" class="btn rc-btn-amber rc-hero-btn">
+          <i class="bi bi-question-circle me-2"></i>Report Lost Item
+        </a>
+        <a href="{{ found_url }}" class="btn rc-btn-teal rc-hero-btn">
+          <i class="bi bi-box-seam me-2"></i>Report Found Item
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}My Claims{% endblock %}
+{% block content %}
+<h2 class="rc-page-title mb-1"><i class="bi bi-clipboard-check me-1"></i>My Claims</h2>
+<p class="text-muted small mb-4">Track your claim approvals and view your one-time handover OTP.</p>
+
+{% if claims %}
+<div class="row g-3">
+  {% for c in claims %}
+  <div class="col-md-6">
+    <div class="rc-surface p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <h5 class="fw-semibold mb-0"><a href="{{ url_for('items.detail', item_id=c.found_item_id) }}" class="text-decoration-none">{{ c.found_item.title }}</a></h5>
+        <span class="badge rounded-pill {% if c.status == 'Approved' %}bg-success{% elif c.status == 'Rejected' %}bg-danger{% elif c.status == 'Completed' %}bg-primary{% else %}bg-warning text-dark{% endif %}">{{ c.status }}</span>
+      </div>
+      <small class="text-muted mb-2">Submitted {{ c.created_at|nicetime }}</small>
+      {% if c.found_item.handed_over_to %}
+      <div class="p-2 px-3 rounded-3 mb-3 small" style="background:var(--rc-teal-soft);color:var(--rc-teal)">
+        <i class="bi bi-person-badge me-1"></i><strong>Handed over to:</strong>
+        {{ c.found_item.handed_over_to.name }} ({{ c.found_item.handed_over_to.designation or 'Faculty' }}{% if c.found_item.handed_over_to.department %}, {{ c.found_item.handed_over_to.department }} Dept{% endif %}){% if c.found_item.handed_over_to.cabin %} &middot; <i class="bi bi-door-open"></i> {{ c.found_item.handed_over_to.cabin }}{% endif %}
+      </div>
+      {% endif %}
+      <p class="small mb-1"><strong>Question:</strong> {{ c.found_item.secret_question }}</p>
+      <p class="small mb-2"><strong>Your answer:</strong> {{ c.answer }}</p>
+      {% if c.admin_note %}
+        <p class="small text-muted mb-2"><strong>Admin note:</strong> {{ c.admin_note }}</p>
+      {% endif %}
+
+      <div class="mt-auto pt-2">
+        {% if c.status == 'Approved' %}
+          <div class="p-3 rounded-3 text-center" style="background:var(--rc-bg);border:1px solid var(--rc-border)">
+            {% if c.otp_attempts >= config.OTP_MAX_ATTEMPTS %}
+              <div class="text-danger fw-semibold small"><i class="bi bi-lock me-1"></i>OTP locked after too many wrong attempts.</div>
+              <small class="text-muted">Ask the admin office to generate a new OTP.</small>
+            {% else %}
+              <small class="text-muted d-block mb-1">Show this one-time OTP to the admin at handover:</small>
+              <div class="rc-otp">{{ c.otp }}</div>
+              <small class="text-muted d-block mt-1">Valid until {{ c.otp_expires_at|nicetime }}</small>
+            {% endif %}
+          </div>
+        {% elif c.status == 'Completed' %}
+          <div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle me-1"></i>Handover complete. Item marked Returned!</div>
+        {% elif c.status == 'Pending' %}
+          <div class="p-2 rounded-2 small text-muted" style="background:var(--rc-bg)"><i class="bi bi-hourglass-split me-1"></i>Waiting for admin verification.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="rc-surface text-center py-5 px-3">
+  <i class="bi bi-clipboard-check fs-1 rc-text-teal opacity-50"></i>
+  <h6 class="mt-2 mb-1">No claims yet</h6>
+  <p class="text-muted small mb-3">Browse found items to claim something that belongs to you.</p>
+  <a href="{{ url_for('items.listing', type='found') }}" class="btn btn-sm btn-outline-teal">Browse found items</a>
+</div>
+{% endif %}
+{% endblock %}

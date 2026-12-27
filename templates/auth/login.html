@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="rc-auth-shell">
+  <div class="row g-0">
+    <!-- Left Brand Panel -->
+    <div class="col-md-5 rc-auth-brand d-flex flex-column justify-content-between">
+      <div>
+        <div class="rc-logo-wrap mb-4">
+          <img src="{{ url_for('static', filename='reclaim-logo.svg') }}" alt="ReClaim" class="rc-auth-logo"
+               onerror="this.style.display='none';this.nextElementSibling.classList.remove('d-none');">
+          <span class="rc-logo-fallback d-none"><i class="bi bi-search-heart-fill text-warning me-1"></i>Re<span>Claim</span></span>
+        </div>
+        <h2 class="fw-bold mb-2">{{ tagline }}</h2>
+        <p class="small opacity-75 mb-4">
+          Sign in to report lost or found items, review AI match suggestions, chat privately, and manage handovers.
+        </p>
+      </div>
+      <ul class="list-unstyled small opacity-75 d-flex flex-column gap-2 mb-0">
+        <li><i class="bi bi-check-circle-fill text-warning me-2"></i>CLIP + Text AI Matching</li>
+        <li><i class="bi bi-check-circle-fill text-warning me-2"></i>Sensitive ID Photos Hidden</li>
+        <li><i class="bi bi-check-circle-fill text-warning me-2"></i>Faculty-Verified OTP Handover</li>
+      </ul>
+    </div>
+
+    <!-- Right Form Panel -->
+    <div class="col-md-7 p-4 p-sm-5 bg-white">
+      <h4 class="fw-bold mb-1">Welcome back</h4>
+      <p class="text-muted small mb-4">Log in with your college e-mail and password.</p>
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.email, type="email") }}
+        {{ field(form.password) }}
+        {{ field(form.remember) }}
+        <button type="submit" class="btn rc-btn-amber w-100 py-2 mt-1" data-loading-text="Signing in...">Log in</button>
+      </form>
+      <p class="text-center mt-4 mb-0 small text-muted">
+        New to ReClaim? <a href="{{ url_for('auth.register') }}" class="fw-semibold">Create a student account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

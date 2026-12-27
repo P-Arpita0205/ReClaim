@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/admin.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block main %}
+<div class="rc-admin-shell">
+  <div class="container-xl">
+    <div class="rc-admin-grid">
+      <!-- ================= Admin Sidebar ================= -->
+      <aside class="rc-admin-aside" aria-label="Admin navigation">
+        <div class="rc-side sticky-lg-top" style="top: 4.5rem;">
+          <div class="rc-side-brand">
+            <span class="rc-side-logo"><i class="bi bi-shield-check"></i></span>
+            <div>
+              <div class="rc-side-title">ReClaim <span>Admin</span></div>
+              <div class="rc-side-sub">{{ current_user.department ~ ' Dept' if current_user.department else 'Office' }}</div>
+            </div>
+          </div>
+          <nav class="rc-side-nav" aria-label="Admin sections">
+            <a class="rc-side-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">
+              <i class="bi bi-grid-1x2"></i><span>Overview</span>
+            </a>
+            <a class="rc-side-link {% if request.endpoint == 'admin.claims' %}active{% endif %}" href="{{ url_for('admin.claims') }}">
+              <i class="bi bi-clipboard-check"></i><span>Claims &amp; OTP</span>
+            </a>
+            <a class="rc-side-link {% if request.endpoint == 'admin.items' %}active{% endif %}" href="{{ url_for('admin.items') }}">
+              <i class="bi bi-box-seam"></i><span>Manage Posts</span>
+            </a>
+            <a class="rc-side-link {% if request.endpoint == 'admin.users' %}active{% endif %}" href="{{ url_for('admin.users') }}">
+              <i class="bi bi-people"></i><span>Manage Users</span>
+            </a>
+            <a class="rc-side-link {% if request.endpoint == 'admin.categories' %}active{% endif %}" href="{{ url_for('admin.categories') }}">
+              <i class="bi bi-tags"></i><span>Categories</span>
+            </a>
+          </nav>
+          <div class="rc-side-foot">
+            <i class="bi bi-lock"></i>
+            <span>Server-enforced RBAC</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ================= Main Admin Content ================= -->
+      <section class="rc-admin-main">
+        {% block admin_hero %}{% endblock %}
+        {% block admin_content %}{% endblock %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

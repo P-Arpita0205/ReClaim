@@ -1,0 +1,164 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Admin Overview{% endblock %}
+
+{% block admin_hero %}
+<!-- ================= COMPACT EXECUTIVE HEADER ================= -->
+<header class="rc-adm-hero">
+  <span class="rc-adm-orb rc-adm-orb-1" aria-hidden="true"></span>
+  <span class="rc-adm-dots" aria-hidden="true"></span>
+
+  <div class="rc-adm-hero-inner">
+    <div class="rc-adm-hero-copy">
+      <div class="rc-adm-date"><i class="bi bi-calendar3"></i> {{ today.strftime('%a, %d %b %Y') }}</div>
+      <h1 class="rc-adm-title">Welcome back, <span>Administrator.</span></h1>
+      <p class="rc-adm-lead">
+        {% if current_user.department %}
+          {{ current_user.name }} &middot; {{ current_user.department }} Department
+        {% else %}
+          {{ current_user.name }} &middot; Office Admin
+        {% endif %}
+        &mdash; live campus lost &amp; found summary.
+      </p>
+    </div>
+
+    <div class="rc-adm-hero-actions">
+      {% if attention.claims %}
+        <a href="{{ url_for('admin.claims', status='Pending') }}" class="btn btn-sm rc-btn-amber rc-adm-cta">
+          <i class="bi bi-clipboard-check me-1"></i>Review {{ attention.claims }} pending claim{{ '' if attention.claims == 1 else 's' }}
+        </a>
+      {% elif attention.signups %}
+        <a href="{{ url_for('admin.users') }}" class="btn btn-sm rc-btn-amber rc-adm-cta">
+          <i class="bi bi-person-check me-1"></i>Approve {{ attention.signups }} signup{{ '' if attention.signups == 1 else 's' }}
+        </a>
+      {% elif attention.handovers %}
+        <a href="{{ url_for('admin.claims', status='Approved') }}" class="btn btn-sm rc-btn-amber rc-adm-cta">
+          <i class="bi bi-key me-1"></i>Verify {{ attention.handovers }} OTP{{ '' if attention.handovers == 1 else 's' }}
+        </a>
+      {% else %}
+        <a href="{{ url_for('admin.claims') }}" class="btn btn-sm rc-btn-amber rc-adm-cta">
+          <i class="bi bi-clipboard-check me-1"></i>Claims &amp; OTP
+        </a>
+      {% endif %}
+      <a href="{{ url_for('items.listing') }}" class="btn btn-sm rc-adm-ghost">
+        <i class="bi bi-grid-3x3-gap me-1"></i>Browse listings
+      </a>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block admin_content %}
+<!-- ================= COMPACT KPI METRIC STRIP ================= -->
+<section class="rc-kpi-grid" aria-label="Key metrics">
+  <a href="{{ url_for('admin.claims', status='Pending') }}" class="rc-kpi rc-kpi-amber">
+    <div class="rc-kpi-top">
+      <span class="rc-kpi-label">Pending claims</span>
+      <span class="rc-kpi-icon"><i class="bi bi-hourglass-split"></i></span>
+    </div>
+    <div class="rc-kpi-num">{{ stats.pending_claims }}</div>
+    <div class="rc-kpi-foot">{% if stats.pending_claims %}Awaiting your review{% else %}All caught up{% endif %}</div>
+  </a>
+
+  <a href="{{ url_for('admin.users') }}" class="rc-kpi rc-kpi-amber">
+    <div class="rc-kpi-top">
+      <span class="rc-kpi-label">Pending signups</span>
+      <span class="rc-kpi-icon"><i class="bi bi-person-plus"></i></span>
+    </div>
+    <div class="rc-kpi-num">{{ stats.pending_signups }}</div>
+    <div class="rc-kpi-foot">{% if stats.pending_signups %}Awaiting approval{% else %}No signups waiting{% endif %}</div>
+  </a>
+
+  <a href="{{ url_for('admin.claims', status='Approved') }}" class="rc-kpi rc-kpi-amber">
+    <div class="rc-kpi-top">
+      <span class="rc-kpi-label">Awaiting handover</span>
+      <span class="rc-kpi-icon"><i class="bi bi-key"></i></span>
+    </div>
+    <div class="rc-kpi-num">{{ stats.approved_claims }}</div>
+    <div class="rc-kpi-foot">{% if stats.approved_claims %}OTP verification due{% else %}No handovers pending{% endif %}</div>
+  </a>
+
+  <a href="{{ url_for('admin.items') }}" class="rc-kpi rc-kpi-teal">
+    <div class="rc-kpi-top">
+      <span class="rc-kpi-label">Active posts</span>
+      <span class="rc-kpi-icon"><i class="bi bi-box-seam"></i></span>
+    </div>
+    <div class="rc-kpi-num">{{ stats.active_items }}</div>
+    <div class="rc-kpi-foot">{% if stats.new_items_week %}<i class="bi bi-arrow-up-right"></i> {{ stats.new_items_week }} reported this week{% else %}Open, matched or claimed{% endif %}</div>
+  </a>
+
+  <a href="{{ url_for('admin.claims', status='Completed') }}" class="rc-kpi rc-kpi-teal">
+    <div class="rc-kpi-top">
+      <span class="rc-kpi-label">Returned items</span>
+      <span class="rc-kpi-icon"><i class="bi bi-check2-circle"></i></span>
+    </div>
+    <div class="rc-kpi-num">{{ stats.returned_items }}</div>
+    <div class="rc-kpi-foot">{% if stats.returned_week %}<i class="bi bi-arrow-up-right"></i> {{ stats.returned_week }} returned this week{% else %}Reunited with owners{% endif %}</div>
+  </a>
+
+  <a href="{{ url_for('admin.users') }}" class="rc-kpi rc-kpi-teal">
+    <div class="rc-kpi-top">
+      <span class="rc-kpi-label">Approved students</span>
+      <span class="rc-kpi-icon"><i class="bi bi-people"></i></span>
+    </div>
+    <div class="rc-kpi-num">{{ stats.students }}</div>
+    <div class="rc-kpi-foot">{% if stats.new_students_week %}<i class="bi bi-arrow-up-right"></i> {{ stats.new_students_week }} joined this week{% else %}Active members{% endif %}</div>
+  </a>
+</section>
+
+<!-- ================= ANALYTICS + NEEDS ATTENTION ================= -->
+<section class="row g-3 mt-1">
+  <div class="col-xl-8">
+    <div class="rc-panel h-100">
+      <div class="rc-panel-head">
+        <div>
+          <h2 class="rc-panel-title">Platform activity</h2>
+          <p class="rc-panel-sub">Reports, claims and signups over the last 14 days</p>
+        </div>
+      </div>
+      {% if charts.activity.total > 0 %}
+        <div class="rc-chart rc-chart-lg rc-skel" id="skelActivity"><canvas id="chartActivity" aria-label="Platform activity line chart" role="img"></canvas></div>
+      {% else %}
+        <div class="rc-empty"><i class="bi bi-graph-up"></i><div><strong>No activity in the last 14 days</strong><span>The chart will fill in as students report items, submit claims and sign up.</span></div></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="rc-panel h-100">
+      <div class="rc-panel-head">
+        <div>
+          <h2 class="rc-panel-title">Needs your attention</h2>
+          <p class="rc-panel-sub">Outstanding actions</p>
+        </div>
+      </div>
+      <ul class="rc-attn-list">
+        <li><a href="{{ url_for('admin.users') }}" class="rc-attn {% if attention.signups %}is-due{% endif %}">
+          <span class="rc-attn-ico"><i class="bi bi-person-check"></i></span>
+          <span class="rc-attn-text"><strong>Student approvals</strong><small>Registrations to review</small></span>
+          <span class="rc-attn-count">{{ attention.signups }}</span></a></li>
+        <li><a href="{{ url_for('admin.claims', status='Pending') }}" class="rc-attn {% if attention.claims %}is-due{% endif %}">
+          <span class="rc-attn-ico"><i class="bi bi-clipboard-check"></i></span>
+          <span class="rc-attn-text"><strong>Claims to review</strong><small>Verify secret answers</small></span>
+          <span class="rc-attn-count">{{ attention.claims }}</span></a></li>
+        <li><a href="{{ url_for('admin.claims', status='Approved') }}" class="rc-attn {% if attention.handovers %}is-due{% endif %}">
+          <span class="rc-attn-ico"><i class="bi bi-key"></i></span>
+          <span class="rc-attn-text"><strong>OTP handovers</strong><small>Confirm claimant code</small></span>
+          <span class="rc-attn-count">{{ attention.handovers }}</span></a></li>
+        <li><a href="{{ url_for('admin.items') }}" class="rc-attn">
+          <span class="rc-attn-ico"><i class="bi bi-shield-exclamation"></i></span>
+          <span class="rc-attn-text"><strong>Posts to moderate</strong><small>Review active posts</small></span>
+          <span class="rc-attn-count is-neutral">{{ attention.posts }}</span></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  window.RC_CHARTS = {{ charts|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/admin-dashboard.js') }}"></script>
+{% endblock %}

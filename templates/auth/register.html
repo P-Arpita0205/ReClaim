@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}Create Account{% endblock %}
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/register.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block main %}
+<div class="rc-reg-page">
+  <div class="container">
+    <div class="rc-reg-card">
+
+      <!-- ================= LEFT PANEL (40%): BRANDING EXPERIENCE ================= -->
+      <aside class="rc-reg-brand" aria-label="ReClaim campus introduction">
+        <div>
+          <span class="rc-reg-eyebrow-light mb-3">
+            <i class="bi bi-stars"></i> ReClaim your lost moments
+          </span>
+          <h1 class="rc-reg-brand-title">
+            Lost something?<br>Let's bring it <span>back.</span>
+          </h1>
+          <p class="rc-reg-brand-lead">
+            Your campus community is closer than you think. Join ReClaim and make finding lost
+            belongings simpler, smarter and safer.
+          </p>
+        </div>
+
+        <div class="rc-reg-illus-wrap">
+          <img src="{{ url_for('static', filename='images/register-illustration.jpg') }}"
+               alt="Illustration of students reconnecting over a found campus backpack through AI matching"
+               class="rc-reg-illus">
+        </div>
+
+        <div class="rc-reg-trust">
+          <div class="rc-reg-trust-item">
+            <span class="rc-reg-trust-icon"><i class="bi bi-cpu"></i></span>
+            <span>AI-Powered Matching</span>
+          </div>
+          <div class="rc-reg-trust-item">
+            <span class="rc-reg-trust-icon"><i class="bi bi-patch-check"></i></span>
+            <span>Verified Campus Community</span>
+          </div>
+          <div class="rc-reg-trust-item">
+            <span class="rc-reg-trust-icon"><i class="bi bi-shield-lock"></i></span>
+            <span>Secure Item Handover</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ================= RIGHT PANEL (60%): REGISTRATION FORM ================= -->
+      <section class="rc-reg-form-panel" aria-label="Student registration form">
+        <span class="rc-reg-eyebrow-dark">Join your campus community</span>
+        <h2 class="rc-reg-heading">Create your account</h2>
+        <p class="rc-reg-sub">Start reconnecting lost belongings with the people around you.</p>
+
+        <!-- Subtle 2-step completion progress indicator -->
+        <div class="rc-reg-progress" aria-label="Registration progress">
+          <div class="rc-reg-pstep is-active" id="rcStepA">
+            <span class="rc-reg-pdot">1</span>
+            <span>Student Details</span>
+          </div>
+          <div class="rc-reg-pline"><div class="rc-reg-pline-fill" id="rcProgressFill"></div></div>
+          <div class="rc-reg-pstep" id="rcStepB">
+            <span class="rc-reg-pdot">2</span>
+            <span>Account Security</span>
+          </div>
+        </div>
+
+        {% if form.errors %}
+        <div class="alert alert-danger py-2 px-3 small d-flex align-items-center gap-2 mb-3" role="alert">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          <span>Please check the highlighted fields below and try again.</span>
+        </div>
+        {% endif %}
+
+        <form method="post" novalidate id="rcRegisterForm">
+          {{ form.hidden_tag() }}
+
+          <!-- SECTION A: STUDENT DETAILS -->
+          <div class="mb-4">
+            <div class="rc-reg-sec-head">
+              <i class="bi bi-person-vcard"></i>
+              <span>Student Details</span>
+            </div>
+
+            <!-- 1. Full Name (Full width) -->
+            <div class="mb-3">
+              <label for="{{ form.name.id }}" class="rc-reg-label">Full Name <span class="rc-req-star">*</span></label>
+              <div class="rc-reg-input-wrap">
+                <i class="bi bi-person rc-reg-input-icon" aria-hidden="true"></i>
+                {{ form.name(class="form-control" ~ (" is-invalid" if form.name.errors else ""), placeholder="e.g. Ananya Sharma", autocomplete="name") }}
+              </div>
+              {% for e in form.name.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+            </div>
+
+            <!-- 2. USN & 3. Department (Two columns) -->
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label for="{{ form.usn.id }}" class="rc-reg-label">USN <span class="rc-req-star">*</span></label>
+                <div class="rc-reg-input-wrap">
+                  <i class="bi bi-card-heading rc-reg-input-icon" aria-hidden="true"></i>
+                  {{ form.usn(class="form-control text-uppercase" ~ (" is-invalid" if form.usn.errors else ""), placeholder="e.g. 1RV21CS001") }}
+                </div>
+                {% for e in form.usn.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+              </div>
+              <div class="col-sm-6">
+                <label for="{{ form.department.id }}" class="rc-reg-label">Department</label>
+                <div class="rc-reg-input-wrap">
+                  <i class="bi bi-building rc-reg-input-icon" aria-hidden="true"></i>
+                  {{ form.department(class="form-select" ~ (" is-invalid" if form.department.errors else "")) }}
+                </div>
+                {% for e in form.department.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+
+            <!-- 4. College Email (Full width) -->
+            <div class="mb-3">
+              <label for="{{ form.email.id }}" class="rc-reg-label">College Email <span class="rc-req-star">*</span></label>
+              <div class="rc-reg-input-wrap">
+                <i class="bi bi-envelope rc-reg-input-icon" aria-hidden="true"></i>
+                {{ form.email(class="form-control" ~ (" is-invalid" if form.email.errors else ""), type="email", placeholder="student@" ~ config.COLLEGE_EMAIL_DOMAIN, autocomplete="email") }}
+              </div>
+              {% for e in form.email.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+              <div class="rc-reg-hint">Use your @{{ config.COLLEGE_EMAIL_DOMAIN }} address.</div>
+            </div>
+
+            <!-- 5. Mobile Number (Optional, Full width) -->
+            <div class="mb-1">
+              <label for="{{ form.phone.id }}" class="rc-reg-label">Mobile Number <span class="rc-opt">(Optional)</span></label>
+              <div class="rc-reg-input-wrap">
+                <i class="bi bi-telephone rc-reg-input-icon" aria-hidden="true"></i>
+                {{ form.phone(class="form-control" ~ (" is-invalid" if form.phone.errors else ""), type="tel", placeholder="10-digit mobile number", autocomplete="tel") }}
+              </div>
+              {% for e in form.phone.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+              <div class="rc-reg-hint">Kept private — never displayed to other students.</div>
+            </div>
+          </div>
+
+          <!-- SECTION B: ACCOUNT SECURITY -->
+          <div class="mb-4">
+            <div class="rc-reg-sec-head">
+              <i class="bi bi-shield-lock"></i>
+              <span>Account Security</span>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label for="{{ form.password.id }}" class="rc-reg-label">Password <span class="rc-req-star">*</span></label>
+                <div class="rc-reg-input-wrap">
+                  <i class="bi bi-lock rc-reg-input-icon" aria-hidden="true"></i>
+                  {{ form.password(class="form-control has-toggle" ~ (" is-invalid" if form.password.errors else ""), placeholder="Create a password", autocomplete="new-password") }}
+                  <button type="button" class="rc-pw-toggle" data-toggle-pw="{{ form.password.id }}" aria-label="Show password">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+                {% for e in form.password.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+              </div>
+
+              <div class="col-sm-6">
+                <label for="{{ form.confirm.id }}" class="rc-reg-label">Confirm Password <span class="rc-req-star">*</span></label>
+                <div class="rc-reg-input-wrap">
+                  <i class="bi bi-lock-fill rc-reg-input-icon" aria-hidden="true"></i>
+                  {{ form.confirm(class="form-control has-toggle" ~ (" is-invalid" if form.confirm.errors else ""), placeholder="Re-enter password", autocomplete="new-password") }}
+                  <button type="button" class="rc-pw-toggle" data-toggle-pw="{{ form.confirm.id }}" aria-label="Show confirm password">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+                {% for e in form.confirm.errors %}<div class="rc-reg-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+
+            <!-- Live Password Strength Indicator -->
+            <div class="rc-pw-meter" aria-live="polite">
+              <div class="rc-pw-bars">
+                <div class="rc-pw-bar" id="pwBar1"></div>
+                <div class="rc-pw-bar" id="pwBar2"></div>
+                <div class="rc-pw-bar" id="pwBar3"></div>
+                <div class="rc-pw-bar" id="pwBar4"></div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="rc-pw-checks">
+                  <span id="chkLen"><i class="bi bi-circle me-1"></i>8+ chars</span>
+                  <span id="chkAlpha"><i class="bi bi-circle me-1"></i>Letter</span>
+                  <span id="chkNum"><i class="bi bi-circle me-1"></i>Number</span>
+                  <span id="chkMatch"><i class="bi bi-circle me-1"></i>Matches</span>
+                </div>
+                <small class="fw-semibold" id="pwStrengthLabel" style="color:#718080"></small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION C: PRIVACY NOTE & PRIMARY CTA -->
+          <div class="rc-reg-note mb-3">
+            <i class="bi bi-info-circle-fill"></i>
+            <span>New student registrations are reviewed by your department faculty administrator before activation.</span>
+          </div>
+
+          <button type="submit" class="btn rc-reg-submit" data-loading-text="Creating account...">
+            <span>Create My Account</span>
+            <i class="bi bi-arrow-right-circle-fill rc-btn-accent-icon" aria-hidden="true"></i>
+          </button>
+
+          <p class="text-center mt-4 mb-0 small text-muted">
+            Already have an account?
+            <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in</a>
+          </p>
+        </form>
+      </section>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // 1) Password visibility toggles
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePw);
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+      btn.innerHTML = isHidden ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+    });
+  });
+
+  // 2) Live password strength & match checks + 2-step progress indicator
+  const nameEl = document.getElementById('name');
+  const usnEl = document.getElementById('usn');
+  const emailEl = document.getElementById('email');
+  const pwEl = document.getElementById('password');
+  const cfEl = document.getElementById('confirm');
+
+  const bars = [1, 2, 3, 4].map((i) => document.getElementById('pwBar' + i));
+  const label = document.getElementById('pwStrengthLabel');
+  const chkLen = document.getElementById('chkLen');
+  const chkAlpha = document.getElementById('chkAlpha');
+  const chkNum = document.getElementById('chkNum');
+  const chkMatch = document.getElementById('chkMatch');
+  const stepA = document.getElementById('rcStepA');
+  const stepB = document.getElementById('rcStepB');
+  const fill = document.getElementById('rcProgressFill');
+
+  function setCheck(el, ok) {
+    if (!el) return;
+    el.classList.toggle('is-ok', ok);
+    const icon = el.querySelector('i');
+    if (icon) icon.className = ok ? 'bi bi-check-circle-fill me-1' : 'bi bi-circle me-1';
+  }
+
+  function updateUI() {
+    const stepADone = Boolean(nameEl && nameEl.value.trim() && usnEl && usnEl.value.trim() && emailEl && emailEl.value.trim());
+    const pw = pwEl ? pwEl.value : '';
+    const cf = cfEl ? cfEl.value : '';
+
+    const hasLen = pw.length >= 8;
+    const hasAlpha = /[A-Za-z]/.test(pw);
+    const hasNum = /\d/.test(pw);
+    const hasExtra = /[^A-Za-z0-9]/.test(pw) || pw.length >= 12;
+    const matches = pw.length > 0 && pw === cf;
+
+    setCheck(chkLen, hasLen);
+    setCheck(chkAlpha, hasAlpha);
+    setCheck(chkNum, hasNum);
+    setCheck(chkMatch, matches);
+
+    let score = 0;
+    if (pw.length > 0) {
+      if (hasLen) score++;
+      if (hasAlpha) score++;
+      if (hasNum) score++;
+      if (hasLen && hasAlpha && hasNum && hasExtra) score++;
+      if (score === 0) score = 1;
+    }
+
+    bars.forEach((b, idx) => {
+      if (!b) return;
+      b.className = 'rc-pw-bar' + (idx < score ? ` lvl-${score}` : '');
+    });
+    const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+    const colors = ['#718080', '#D9534F', '#C68207', '#2D9C6F', '#25845B'];
+    if (label) {
+      label.textContent = labels[score];
+      label.style.color = colors[score];
+    }
+
+    const stepBDone = hasLen && hasAlpha && hasNum && matches;
+    if (stepA && stepB && fill) {
+      stepA.classList.toggle('is-complete', stepADone);
+      stepB.classList.toggle('is-active', stepADone || pw.length > 0);
+      stepB.classList.toggle('is-complete', stepBDone);
+      fill.style.width = stepBDone ? '100%' : (stepADone ? '60%' : '20%');
+    }
+  }
+
+  [nameEl, usnEl, emailEl, pwEl, cfEl].forEach((el) => {
+    if (el) el.addEventListener('input', updateUI);
+  });
+  updateUI();
+})();
+</script>
+{% endblock %}
