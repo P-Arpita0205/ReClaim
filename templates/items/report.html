@@ -81,7 +81,7 @@
           <button type="submit" class="btn rc-btn-amber px-4" data-loading-text="Running AI matching...">
             <i class="bi bi-check2 me-1"></i>{{ 'Save changes' if editing else 'Post item' }}
           </button>
-          <a href="{{ url_for('items.detail', item_id=item.id) if editing else url_for('main.index') }}" class="btn btn-outline-secondary">Cancel</a>
+          <a href="{{ url_for('items.detail', item_id=item.id) if editing else (url_for('admin.dashboard') if current_user.is_admin else url_for('main.dashboard')) }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
       </form>
     </div>
