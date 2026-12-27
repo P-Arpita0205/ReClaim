@@ -5,7 +5,13 @@ Secret / machine-specific values are read from the .env file.
 Firebase Cloud Firestore stores all structured data; Cloudinary stores photos.
 """
 import os
+import time
 from dotenv import load_dotenv
+
+# Use India Standard Time (IST) on cloud hosts (e.g. Render runs in UTC by default)
+os.environ.setdefault("TZ", "Asia/Kolkata")
+if hasattr(time, "tzset"):
+    time.tzset()
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
