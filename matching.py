@@ -196,7 +196,7 @@ def _candidates(item):
     ]
 
 
-def process_item(item, image_bytes=None):
+def process_item(item, image_bytes=None, base_url=""):
     if not current_app.config.get("ENABLE_AI", True):
         return 0
     from models import Match
@@ -226,13 +226,39 @@ def process_item(item, image_bytes=None):
         match.save()
 
         if match.score >= strong_score:
-            _handle_strong_match(match)
+            _handle_strong_match(match, base_url=base_url)
 
     refresh_status(item)
     return len(top_matches_for(item, item.owner))
 
 
-def _handle_strong_match(match):
+def process_item_async(item, image_bytes=None, base_url=""):
+    """Run AI matching in a background thread so Lost/Found submits return immediately."""
+    if not current_app.config.get("ENABLE_AI", True):
+        return False
+    if current_app.config.get("TESTING"):
+        process_item(item, image_bytes=image_bytes, base_url=base_url)
+        return False
+
+    import threading
+    app = current_app._get_current_object()
+    item_id = item.id
+
+    def _run():
+        with app.app_context():
+            try:
+                from models import Item
+                fresh = Item.get(item_id)
+                if fresh and not fresh.is_removed:
+                    process_item(fresh, image_bytes=image_bytes, base_url=base_url)
+            except Exception as e:
+                log.warning("Background AI matching failed for item %s: %s", item_id, e)
+
+    threading.Thread(target=_run, daemon=True).start()
+    return True
+
+
+def _handle_strong_match(match, base_url=""):
     from utils import notify
     from emailer import send_email
 
@@ -254,13 +280,14 @@ def _handle_strong_match(match):
                              f"\"{lost.title}\" ({match.score:.0f}% match)."),
     ]
     for user, own_item, text in pairs:
-        link = url_for("items.detail", item_id=own_item.id)
+        link = f"/items/{own_item.id}"
+        full_link = f"{base_url.rstrip('/')}{link}" if base_url else link
         notify(user.id, text, link)
         send_email(
             to=user.email,
             subject="ReClaim: strong match found for your item",
             body=(f"Hi {user.name},\n\n{text}\n\nWhy we think so: {match.explanation}\n\n"
-                  f"Open ReClaim to view the match: {url_for('items.detail', item_id=own_item.id, _external=True)}\n\n"
+                  f"Open ReClaim to view the match: {full_link}\n\n"
                   "Lost it? ReClaim it.\n- ReClaim team"),
         )
 

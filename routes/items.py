@@ -132,10 +132,10 @@ def report(item_type):
                    f"A found item \"{item.title}\" was handed over to you by {current_user.name} ({current_user.usn}).",
                    url_for("items.detail", item_id=item.id))
 
-        found_count = matching.process_item(item)
+        bg_started = matching.process_item_async(item, base_url=request.url_root)
         flash(f"Your {item_type} item was posted.", "success")
-        if found_count:
-            flash(f"AI found {found_count} possible match(es)! Check them below.", "info")
+        if bg_started:
+            flash("AI matching is scanning for potential matches in the background.", "info")
         return redirect(url_for("items.detail", item_id=item.id))
 
     return render_template("items/report.html", form=form, item_type=item_type)
@@ -255,7 +255,7 @@ def edit(item_id):
                 item.handed_over_to_id = form.handed_over_to.data
         item.save()
 
-        matching.process_item(item)
+        matching.process_item_async(item, base_url=request.url_root)
         flash("Item updated.", "success")
         return redirect(url_for("items.detail", item_id=item.id))
 
