@@ -378,10 +378,12 @@ def restore_item(item_id):
 @admin_required
 def users():
     pending_users = User.find(role="student", is_approved=False)
+    rows = User.find(is_approved=True)
     if current_user.designation == "Faculty":
         pending_users = [u for u in pending_users if u.department == current_user.department]
+        rows = [u for u in rows if u.role == "student" and u.department == current_user.department]
     pending_users.sort(key=lambda u: u.created_at, reverse=True)
-    rows = sorted(User.find(is_approved=True), key=lambda u: u.created_at, reverse=True)
+    rows.sort(key=lambda u: u.created_at, reverse=True)
     return render_template("admin/users.html", users=rows, pending_users=pending_users,
                            empty_form=EmptyForm())
 
@@ -443,6 +445,8 @@ def toggle_user(user_id):
     if user.id == current_user.id:
         flash("You cannot block your own admin account.", "warning")
         return redirect(url_for("admin.users"))
+    if current_user.designation == "Faculty" and (user.role != "student" or user.department != current_user.department):
+        abort(403)
     if EmptyForm().validate_on_submit():
         user.is_active = not user.is_active
         user.save()

@@ -110,6 +110,8 @@ def test_student_signup_requires_respective_faculty_admin_approval(client, app):
 
     login(client, "praveen@college.edu.in", "Admin@123")
     assert client.post(f"/admin/users/{bob_id}/approve").status_code == 403
+    assert client.post(f"/admin/users/{bob_id}/toggle").status_code == 403
+    assert b"bob@college.edu.in" not in client.get("/admin/users").data
     logout(client)
 
     login(client, "abhi@college.edu.in", "Admin@123")
@@ -117,6 +119,8 @@ def test_student_signup_requires_respective_faculty_admin_approval(client, app):
     assert any("1RV21CS002" in n["text"] for n in notes)
     assert b"Approved registration" in client.post(f"/admin/users/{bob_id}/approve",
                                                    follow_redirects=True).data
+    assert b"bob@college.edu.in" in client.get("/admin/users").data
+    assert b"praveen@college.edu.in" not in client.get("/admin/users").data
     logout(client)
 
     assert b"Welcome, Bob" in login(client, "bob@college.edu.in", "Secret123").data
