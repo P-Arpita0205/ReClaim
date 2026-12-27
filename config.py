@@ -40,6 +40,7 @@ class Config:
     USN_REGEX = os.getenv("USN_REGEX", r"^[1-4][A-Z]{2}\d{2}[A-Z]{2,3}\d{3}$")
 
     # ---- E-mail ----
+    BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
     MAIL_SERVER = os.getenv("MAIL_SERVER", "").strip()
     MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
     MAIL_USE_TLS = _env_bool("MAIL_USE_TLS", "true")
