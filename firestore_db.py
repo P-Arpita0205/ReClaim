@@ -278,11 +278,19 @@ class LocalJsonBackend:
 def init_store(app):
     """Connect to Firebase Cloud Firestore when credentials exist; else local fallback."""
     cred_cfg = app.config.get("FIREBASE_CREDENTIALS", "")
-    cred_path = cred_cfg if os.path.isabs(cred_cfg) else os.path.join(app.root_path, cred_cfg)
+    candidates = []
+    if cred_cfg:
+        if os.path.isabs(cred_cfg):
+            candidates.append(cred_cfg)
+        else:
+            candidates.append(os.path.join(app.root_path, cred_cfg))
+            candidates.append(os.path.join("/etc/secrets", cred_cfg))
+    cred_path = next((p for p in candidates if os.path.isfile(p)), "")
 
-    if not app.config.get("USE_LOCAL_STORE") and cred_cfg and os.path.isfile(cred_path):
+    if not app.config.get("USE_LOCAL_STORE") and cred_path:
         store = FirestoreBackend(cred_path)
-        app.logger.info("Connected to Firebase Cloud Firestore (%s).", cred_cfg)
+        print(f"[ReClaim] Connected to Firebase Cloud Firestore ({cred_path}).", flush=True)
+        app.logger.info("Connected to Firebase Cloud Firestore (%s).", cred_path)
     else:
         json_path = None if app.config.get("TESTING") else os.path.join(
             app.config["INSTANCE_DIR"], "local_firestore.json"
