@@ -60,6 +60,21 @@ def test_score_pair_handles_missing_photos_and_boosts(app):
         assert res2["image_score"] == 100.0
         assert "Photos look very similar" in res2["explanation"]
 
+    # Colour conflict penalty & brand boost (using a realistic mid-similarity vector ~0.50)
+    v_mid = _unit(7)
+    v_sim = (0.48 * v_mid + 0.88 * _unit(9)).astype(np.float32)
+    v_sim /= np.linalg.norm(v_sim)
+    l_blue = _add_item(app, u1, "lost", "Blue Milton bottle", cat_name="Water Bottle", vec=v_mid)
+    f_blue = _add_item(app, u2, "found", "Blue Milton bottle", cat_name="Water Bottle", vec=v_sim)
+    f_red = _add_item(app, u2, "found", "Red Milton bottle", cat_name="Water Bottle", vec=v_sim)
+    with app.app_context():
+        s_same = matching.score_pair(Item.get(l_blue), Item.get(f_blue))
+        s_diff = matching.score_pair(Item.get(l_blue), Item.get(f_red))
+        assert s_same["score"] > s_diff["score"] + 10
+        assert "Matching colour: blue" in s_same["explanation"]
+        assert "Same brand: Milton" in s_same["explanation"]
+        assert "Different colours mentioned" in s_diff["explanation"]
+
 
 def test_not_my_item_hides_match_and_updates_status(client, app):
     u1 = make_user(app, usn="1RV21CS001", email="lost@college.edu.in")

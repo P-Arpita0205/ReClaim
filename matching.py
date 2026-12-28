@@ -33,12 +33,35 @@ CROSS_RANGE = (0.15, 0.33)
 LOCATION_BOOST = 0.05
 DATE_BOOST_NEAR = 0.05
 DATE_BOOST_WEEK = 0.02
+CATEGORY_BOOST = 0.06
+CATEGORY_MISMATCH_FACTOR = 0.85
+COLOR_MATCH_BOOST = 0.05
+COLOR_CONFLICT_PENALTY = 0.12
+BRAND_MATCH_BOOST = 0.06
 
 CLIP_MAX_WORDS = 40
+
+_COLORS = {
+    "black", "white", "blue", "red", "green", "yellow", "pink", "purple",
+    "orange", "brown", "grey", "gray", "silver", "gold", "golden", "beige",
+    "maroon", "navy", "teal", "cyan", "violet", "transparent", "clear",
+}
+_COLOR_ALIASES = {"gray": "grey", "golden": "gold", "navy": "blue", "cyan": "blue", "clear": "transparent"}
+
+_BRANDS = {
+    "milton", "cello", "tupperware", "borosil", "hydroflask",
+    "dell", "hp", "lenovo", "asus", "acer", "apple", "macbook", "iphone", "ipad", "airpods",
+    "samsung", "oneplus", "xiaomi", "redmi", "realme", "vivo", "oppo", "pixel", "motorola", "nokia",
+    "sony", "jbl", "boat", "bose", "sennheiser", "skullcandy", "anker",
+    "casio", "titan", "fastrack", "fossil", "timex", "sonata", "rolex", "gshock",
+    "skybag", "skybags", "wildcraft", "american", "tourister", "safari", "fgear", "nike", "adidas", "puma",
+    "parker", "classmate", "camlin", "rayban", "lenskart", "allen", "solly", "woodland",
+}
 
 _text_model = None
 _clip_model = None
 _model_lock = threading.Lock()
+_torch_tuned = False
 
 _STOP_WORDS = {
     "a", "an", "the", "is", "are", "was", "were", "in", "on", "at", "to", "of",
@@ -47,8 +70,23 @@ _STOP_WORDS = {
 }
 
 
+def _tune_torch_cpu():
+    """Limit PyTorch CPU threads to physical-core sweet spot to prevent hyperthread contention."""
+    global _torch_tuned
+    if _torch_tuned:
+        return
+    try:
+        import torch
+        cores = os.cpu_count() or 2
+        torch.set_num_threads(max(1, min(4, cores // 2 or cores)))
+    except Exception:
+        pass
+    _torch_tuned = True
+
+
 def _load_model(name):
     """Load from local cache first (instant offline); download only if missing."""
+    _tune_torch_cpu()
     from sentence_transformers import SentenceTransformer
     try:
         return SentenceTransformer(name, device="cpu", local_files_only=True)
@@ -76,14 +114,17 @@ def _get_clip_model():
 
 
 def warmup_models(app):
-    """Pre-load MiniLM and CLIP into RAM in a background thread on server startup."""
-    import threading
+    """Pre-load MiniLM and CLIP in parallel in the background on server startup."""
+    from concurrent.futures import ThreadPoolExecutor
 
     def _run():
         with app.app_context():
             try:
-                _get_text_model()
-                _get_clip_model()
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    f1 = pool.submit(_get_text_model)
+                    f2 = pool.submit(_get_clip_model)
+                    f1.result()
+                    f2.result()
                 log.info("AI models pre-loaded and ready.")
             except Exception as e:
                 log.warning("AI model warmup skipped: %s", e)
@@ -100,33 +141,55 @@ def from_blob(blob):
 
 
 def item_text(item):
-    return f"{item.title}. {item.description}. Category: {item.category.name}"
+    cat = item.category.name if item.category else "Item"
+    return f"{item.title}. {item.description}. Category: {cat}"
 
 
 def clip_text(item):
-    words = f"a photo of {item.title}. {item.description}".split()
+    cat = item.category.name if item.category else "item"
+    words = f"a photo of a {cat}: {item.title}. {item.description}".split()
     return " ".join(words[:CLIP_MAX_WORDS])
 
 
+def _extract_colors(item):
+    words = re.findall(r"[a-z]+", f"{item.title} {item.description}".lower())
+    return {_COLOR_ALIASES.get(w, w) for w in words if w in _COLORS}
+
+
+def _extract_brands(item):
+    words = re.findall(r"[a-z0-9]+", f"{item.title} {item.description}".lower())
+    return {w for w in words if w in _BRANDS}
+
+
 def compute_embeddings(item, image_bytes=None):
-    """Compute normalised MiniLM + CLIP embeddings (uses in-memory bytes if provided)."""
+    """Compute normalised MiniLM + CLIP embeddings fast under torch.inference_mode."""
+    import torch
+
     text_model = _get_text_model()
     clip_model = _get_clip_model()
 
-    item.text_emb = to_blob(text_model.encode(item_text(item), normalize_embeddings=True))
-    item.clip_text_emb = to_blob(clip_model.encode(clip_text(item), normalize_embeddings=True))
+    with torch.inference_mode():
+        item.text_emb = to_blob(
+            text_model.encode(item_text(item), normalize_embeddings=True, show_progress_bar=False)
+        )
+        item.clip_text_emb = to_blob(
+            clip_model.encode(clip_text(item), normalize_embeddings=True, show_progress_bar=False)
+        )
 
-    item.img_emb = None
-    if item.image_path:
-        from utils import read_image_bytes
-        try:
-            raw = image_bytes if image_bytes is not None else read_image_bytes(item.image_path)
-            if raw:
-                with Image.open(io.BytesIO(raw)) as img:
-                    vec = clip_model.encode(img.convert("RGB"), normalize_embeddings=True)
-                item.img_emb = to_blob(vec)
-        except Exception:
-            log.warning("Could not read image for item %s", item.id)
+        item.img_emb = None
+        if item.image_path:
+            from utils import read_image_bytes
+            try:
+                raw = image_bytes if image_bytes is not None else read_image_bytes(item.image_path)
+                if raw:
+                    with Image.open(io.BytesIO(raw)) as img:
+                        rgb = img.convert("RGB")
+                        # Pre-shrink to 256px (CLIP ViT-B/32 uses 224x224) to skip heavy tensor resizing
+                        rgb.thumbnail((256, 256), Image.Resampling.BILINEAR)
+                        vec = clip_model.encode(rgb, normalize_embeddings=True, show_progress_bar=False)
+                    item.img_emb = to_blob(vec)
+            except Exception:
+                log.warning("Could not read image for item %s", item.id)
 
 
 def _cos(a, b):
@@ -181,18 +244,44 @@ def score_pair(lost, found):
         reasons.append(_describe(X, "Photo fits the description:"))
     reasons.append(_describe(T, "Descriptions are"))
 
+    # Structured attribute signals: category, colour, brand/model, location, date
     boost = 0.0
+    if lost.category_id and found.category_id:
+        if lost.category_id == found.category_id:
+            boost += CATEGORY_BOOST
+            if lost.category:
+                reasons.append(f"Same category: {lost.category.name}")
+        elif base < 0.78:
+            base *= CATEGORY_MISMATCH_FACTOR
+
+    c_lost, c_found = _extract_colors(lost), _extract_colors(found)
+    if c_lost and c_found:
+        common_c = c_lost & c_found
+        if common_c:
+            boost += COLOR_MATCH_BOOST
+            reasons.append(f"Matching colour: {', '.join(sorted(common_c))}")
+        else:
+            boost -= COLOR_CONFLICT_PENALTY
+            reasons.append("Different colours mentioned")
+
+    b_lost, b_found = _extract_brands(lost), _extract_brands(found)
+    if b_lost and b_found and (b_lost & b_found):
+        boost += BRAND_MATCH_BOOST
+        reasons.append(f"Same brand: {', '.join(sorted(b_lost & b_found)).title()}")
+
     if lost.location == found.location:
         boost += LOCATION_BOOST
         reasons.append(f"Same location: {lost.location}")
-    gap = abs((found.item_date - lost.item_date).days)
-    if gap <= 3:
+
+    day_diff = (found.item_date - lost.item_date).days
+    gap = abs(day_diff)
+    if -1 <= day_diff <= 3:
         boost += DATE_BOOST_NEAR
-    elif gap <= 7:
+    elif -2 <= day_diff <= 7:
         boost += DATE_BOOST_WEEK
     reasons.append("Same day" if gap == 0 else f"Dates {gap} day{'s' if gap > 1 else ''} apart")
 
-    final = min(1.0, base + boost) * 100
+    final = max(0.0, min(1.0, base + boost)) * 100
     return {
         "score": round(final, 1),
         "text_score": round(T * 100, 1),
@@ -246,11 +335,26 @@ def fast_score_pair(lost, found):
         boost += DATE_BOOST_WEEK
     reasons.append("Same day" if gap == 0 else f"Dates {gap} day{'s' if gap > 1 else ''} apart")
 
+    # Colour & brand signals in fast matcher too
+    c_lost, c_found = _extract_colors(lost), _extract_colors(found)
+    if c_lost and c_found:
+        if c_lost & c_found:
+            boost += COLOR_MATCH_BOOST
+            reasons.append(f"Matching colour: {', '.join(sorted(c_lost & c_found))}")
+        else:
+            boost -= COLOR_CONFLICT_PENALTY
+            reasons.append("Different colours mentioned")
+
+    b_lost, b_found = _extract_brands(lost), _extract_brands(found)
+    if b_lost and b_found and (b_lost & b_found):
+        boost += BRAND_MATCH_BOOST
+        reasons.append(f"Same brand: {', '.join(sorted(b_lost & b_found)).title()}")
+
     # Require at least some textual overlap so same-category unrelated items don't match
     if text_sim < 0.18:
         final = text_sim * 100
     else:
-        final = min(1.0, base + boost) * 100
+        final = max(0.0, min(1.0, base + boost)) * 100
 
     return {
         "score": round(final, 1),
