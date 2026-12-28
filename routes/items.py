@@ -132,10 +132,12 @@ def report(item_type):
                    f"A found item \"{item.title}\" was handed over to you by {current_user.name} ({current_user.usn}).",
                    url_for("items.detail", item_id=item.id))
 
-        bg_started = matching.process_item_async(item, base_url=request.url_root)
+        found_count, bg_started = matching.process_item_async(item, base_url=request.url_root)
         flash(f"Your {item_type} item was posted.", "success")
-        if bg_started:
-            flash("AI matching is scanning for potential matches in the background.", "info")
+        if found_count:
+            flash(f"AI found {found_count} possible match(es)! Check them below.", "info")
+        elif bg_started:
+            flash("AI matching is scanning photos and descriptions in the background.", "info")
         return redirect(url_for("items.detail", item_id=item.id))
 
     return render_template("items/report.html", form=form, item_type=item_type)

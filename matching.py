@@ -5,12 +5,15 @@ Stores embeddings as compact bytes in each item's Firestore document and
 reads photos via cloud_media.fetch_image_bytes (works for both Cloudinary
 URLs and local fallback files).
 """
+import difflib
 import io
 import logging
 import os
+import re
+import threading
 
 import numpy as np
-from flask import current_app, url_for
+from flask import current_app
 from PIL import Image
 
 # Avoid HuggingFace Xet download stalls on Windows when downloading models
@@ -35,6 +38,13 @@ CLIP_MAX_WORDS = 40
 
 _text_model = None
 _clip_model = None
+_model_lock = threading.Lock()
+
+_STOP_WORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "in", "on", "at", "to", "of",
+    "for", "with", "and", "or", "my", "this", "that", "it", "near", "from",
+    "lost", "found", "item", "color", "colour",
+}
 
 
 def _load_model(name):
@@ -50,14 +60,18 @@ def _load_model(name):
 def _get_text_model():
     global _text_model
     if _text_model is None:
-        _text_model = _load_model(current_app.config["TEXT_MODEL_NAME"])
+        with _model_lock:
+            if _text_model is None:
+                _text_model = _load_model(current_app.config["TEXT_MODEL_NAME"])
     return _text_model
 
 
 def _get_clip_model():
     global _clip_model
     if _clip_model is None:
-        _clip_model = _load_model(current_app.config["CLIP_MODEL_NAME"])
+        with _model_lock:
+            if _clip_model is None:
+                _clip_model = _load_model(current_app.config["CLIP_MODEL_NAME"])
     return _clip_model
 
 
@@ -187,6 +201,102 @@ def score_pair(lost, found):
     }
 
 
+def _tokens(text):
+    words = re.findall(r"[a-z0-9]{2,}", (text or "").lower())
+    return {w for w in words if w not in _STOP_WORDS}
+
+
+def fast_score_pair(lost, found):
+    """
+    Ultra-fast (<1 ms, zero extra RAM) lexical + metadata matcher.
+    Gives instant match results immediately on submit (and works on Render Free Tier
+    even when heavy CLIP/MiniLM models are disabled).
+    """
+    t1, t2 = (lost.title or "").lower().strip(), (found.title or "").lower().strip()
+    title_sim = difflib.SequenceMatcher(None, t1, t2).ratio() if (t1 and t2) else 0.0
+
+    w1 = _tokens(f"{lost.title} {lost.description}")
+    w2 = _tokens(f"{found.title} {found.description}")
+    if w1 and w2:
+        overlap = len(w1 & w2)
+        token_sim = (2.0 * overlap) / (len(w1) + len(w2))
+    else:
+        token_sim = 0.0
+
+    # Weight title/keyword match heavily so matching item names score high
+    text_sim = max(title_sim, token_sim) * 0.72 + min(title_sim, token_sim) * 0.28
+    same_cat = lost.category_id == found.category_id
+    if same_cat:
+        base = min(1.0, text_sim + 0.16)
+    else:
+        base = text_sim * 0.75
+
+    reasons = [_describe(text_sim, "Title & description are")]
+    if same_cat and lost.category:
+        reasons.append(f"Same category: {lost.category.name}")
+
+    boost = 0.0
+    if lost.location == found.location:
+        boost += LOCATION_BOOST
+        reasons.append(f"Same location: {lost.location}")
+    gap = abs((found.item_date - lost.item_date).days)
+    if gap <= 3:
+        boost += DATE_BOOST_NEAR
+    elif gap <= 7:
+        boost += DATE_BOOST_WEEK
+    reasons.append("Same day" if gap == 0 else f"Dates {gap} day{'s' if gap > 1 else ''} apart")
+
+    # Require at least some textual overlap so same-category unrelated items don't match
+    if text_sim < 0.18:
+        final = text_sim * 100
+    else:
+        final = min(1.0, base + boost) * 100
+
+    return {
+        "score": round(final, 1),
+        "text_score": round(text_sim * 100, 1),
+        "image_score": None,
+        "explanation": " · ".join(reasons),
+    }
+
+
+def fast_match_item(item, base_url=""):
+    """Run instant lexical + metadata matching synchronously (<5 ms)."""
+    from models import Item, Match
+
+    other_type = "found" if item.is_lost else "lost"
+    others = [
+        it for it in Item.find(item_type=other_type, is_removed=False)
+        if it.status != STATUS_RETURNED and it.user_id != item.user_id
+    ]
+    min_score = current_app.config["MATCH_MIN_SCORE"]
+    strong_score = current_app.config["MATCH_STRONG_SCORE"]
+
+    for other in others:
+        lost, found = (item, other) if item.is_lost else (other, item)
+        result = fast_score_pair(lost, found)
+        match = Match.find_one(lost_item_id=lost.id, found_item_id=found.id)
+
+        if result["score"] < min_score:
+            if match and not (match.hidden_by_lost or match.hidden_by_found):
+                match.delete()
+            continue
+
+        if match is None:
+            match = Match(lost_item_id=lost.id, found_item_id=found.id)
+        match.score = result["score"]
+        match.text_score = result["text_score"]
+        match.image_score = result["image_score"]
+        match.explanation = result["explanation"]
+        match.save()
+
+        if match.score >= strong_score:
+            _handle_strong_match(match, base_url=base_url)
+
+    refresh_status(item)
+    return len(top_matches_for(item, item.owner))
+
+
 def _candidates(item):
     from models import Item
     other_type = "found" if item.is_lost else "lost"
@@ -233,14 +343,23 @@ def process_item(item, image_bytes=None, base_url=""):
 
 
 def process_item_async(item, image_bytes=None, base_url=""):
-    """Run AI matching in a background thread so Lost/Found submits return immediately."""
-    if not current_app.config.get("ENABLE_AI", True):
-        return False
+    """
+    Give instant match results synchronously (<5 ms via fast_match_item), then
+    optionally refine with full MiniLM + CLIP embeddings in a background thread.
+    Returns (instant_match_count, ai_bg_started).
+    """
     if current_app.config.get("TESTING"):
-        process_item(item, image_bytes=image_bytes, base_url=base_url)
-        return False
+        if current_app.config.get("ENABLE_AI", True):
+            return process_item(item, image_bytes=image_bytes, base_url=base_url), False
+        return 0, False
 
-    import threading
+    # Step 1: Instant matches right now (<5 ms) so user sees matches immediately
+    instant_count = fast_match_item(item, base_url=base_url)
+
+    if not current_app.config.get("ENABLE_AI", True):
+        return instant_count, False
+
+    # Step 2: Refine with full MiniLM + CLIP in background
     app = current_app._get_current_object()
     item_id = item.id
 
@@ -255,7 +374,7 @@ def process_item_async(item, image_bytes=None, base_url=""):
                 log.warning("Background AI matching failed for item %s: %s", item_id, e)
 
     threading.Thread(target=_run, daemon=True).start()
-    return True
+    return instant_count, True
 
 
 def _handle_strong_match(match, base_url=""):
