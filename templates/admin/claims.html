@@ -58,6 +58,17 @@
             <div><strong>Q:</strong> {{ c.found_item.secret_question }}</div>
             <div><strong>Expected:</strong> <span class="rc-text-teal fw-semibold">{{ c.found_item.secret_answer }}</span></div>
             <div><strong>Claimant:</strong> <span class="fw-semibold">{{ c.answer }}</span></div>
+            {% set prev = prior_rejected.get(c.id, []) %}
+            {% if prev %}
+              <div class="alert alert-warning py-1 px-2 mt-2 mb-0 small">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                <strong>Retry #{{ prev|length + 1 }}:</strong> {{ prev|length }} previous rejected attempt{{ '' if prev|length == 1 else 's' }}
+                <div class="text-muted mt-1">
+                  Earlier answer{{ '' if prev|length == 1 else 's' }}:
+                  {% for p in prev %}<code>{{ p.answer }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+                </div>
+              </div>
+            {% endif %}
             {% if c.lost_item %}
               <div class="mt-1"><a href="{{ url_for('items.detail', item_id=c.lost_item_id) }}">Linked lost post</a></div>
             {% endif %}

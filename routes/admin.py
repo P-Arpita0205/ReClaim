@@ -161,7 +161,22 @@ def claims():
     if current_user.designation == "Faculty":
         rows = [c for c in rows if c.found_item and c.found_item.handed_over_to_id == current_user.id]
     rows.sort(key=lambda c: c.created_at, reverse=True)
+
+    # Flag repeat attempts so faculty admins immediately spot a claimant who failed before
+    all_rejected = Claim.find(status="Rejected")
+    prior_rejected = {}
+    for c in rows:
+        prev = [
+            r for r in all_rejected
+            if r.id != c.id and r.found_item_id == c.found_item_id
+            and r.claimant_id == c.claimant_id and r.created_at <= c.created_at
+        ]
+        if prev:
+            prev.sort(key=lambda r: r.created_at)
+            prior_rejected[c.id] = prev
+
     return render_template("admin/claims.html", claims=rows, tab=tab,
+                           prior_rejected=prior_rejected,
                            decision_form=DecisionForm(), otp_form=OTPForm(),
                            empty_form=EmptyForm())
 
