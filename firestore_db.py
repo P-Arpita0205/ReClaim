@@ -72,7 +72,7 @@ def _decode_doc(data):
 # Real Google Cloud Firestore backend (in-memory cache + write-behind)
 # ------------------------------------------------------------------
 class FirestoreBackend:
-    REFRESH_AFTER = 45.0   # seconds before a collection is refreshed in the background
+    REFRESH_AFTER = 20.0   # seconds before a collection is refreshed in the background
 
     def __init__(self, cred_path):
         import firebase_admin
@@ -91,11 +91,6 @@ class FirestoreBackend:
         self._refreshing = set()
         self._seq = 0             # increments on every local write
         self._touched = {}        # (collection, id) -> seq of last local write
-        self._queue = queue.Queue()
-
-        self._writer = threading.Thread(target=self._writer_loop, name="firestore-writer", daemon=True)
-        self._writer.start()
-        atexit.register(self.flush)
 
         self._preload()
 
@@ -133,56 +128,33 @@ class FirestoreBackend:
             stale = (time.monotonic() - self._cache_ts.get(collection, 0)) > self.REFRESH_AFTER
             if stale and collection not in self._refreshing:
                 self._refreshing.add(collection)
-                self._queue.put(("refresh", collection))
-
-    # ---------- background writer ----------
-    def _writer_loop(self):
-        while True:
-            job = self._queue.get()
-            try:
-                kind = job[0]
-                if kind == "set":
-                    _, col, doc_id, data = job
-                    self.client.collection(col).document(str(doc_id)).set(_encode_doc(data))
-                elif kind == "delete":
-                    _, col, doc_id = job
-                    self.client.collection(col).document(str(doc_id)).delete()
-                elif kind == "counter":
-                    _, col, n = job
-                    self.client.collection("_counters").document(col).set({"seq": n})
-                elif kind == "refresh":
-                    self._do_refresh(job[1])
-            except Exception as exc:   # never let one failure kill the writer
-                log.error("Firestore background job %s failed: %s", job[:3], exc)
-                print(f"[ReClaim] Firestore background job failed: {job[0]} {exc}", flush=True)
-                if job[0] == "refresh":
-                    with self._lock:
-                        self._refreshing.discard(job[1])
-            finally:
-                self._queue.task_done()
+                threading.Thread(target=self._do_refresh, args=(collection,), daemon=True).start()
 
     def _do_refresh(self, collection):
-        with self._lock:
-            start_seq = self._seq
-        fresh = self._fetch(collection)
-        with self._lock:
-            # Keep anything written locally after this fetch began (it is newer than the snapshot)
-            for (col, doc_id), seq in self._touched.items():
-                if col == collection and seq > start_seq:
-                    local = self._cache.get(collection, {}).get(doc_id)
-                    if local is None:
-                        fresh.pop(doc_id, None)
-                    else:
-                        fresh[doc_id] = local
-            self._cache[collection] = fresh
-            self._cache_ts[collection] = time.monotonic()
-            self._refreshing.discard(collection)
+        try:
+            with self._lock:
+                start_seq = self._seq
+            fresh = self._fetch(collection)
+            with self._lock:
+                # Keep anything written locally after this fetch began (it is newer than the snapshot)
+                for (col, doc_id), seq in self._touched.items():
+                    if col == collection and seq > start_seq:
+                        local = self._cache.get(collection, {}).get(doc_id)
+                        if local is None:
+                            fresh.pop(doc_id, None)
+                        else:
+                            fresh[doc_id] = local
+                self._cache[collection] = fresh
+                self._cache_ts[collection] = time.monotonic()
+        except Exception as exc:
+            log.error("Firestore background refresh failed for %s: %s", collection, exc)
+        finally:
+            with self._lock:
+                self._refreshing.discard(collection)
 
     def flush(self, timeout=15):
-        """Block until all queued writes have reached Firestore (called on exit)."""
-        end = time.monotonic() + timeout
-        while self._queue.unfinished_tasks and time.monotonic() < end:
-            time.sleep(0.05)
+        """No-op kept for API compatibility (writes are now immediately durable)."""
+        return
 
     # ---------- public API ----------
     def next_id(self, collection):
@@ -191,7 +163,7 @@ class FirestoreBackend:
             highest = max((int(k) for k in self._cache[collection]), default=0)
             nxt = max(self._counters.get(collection, 0), highest) + 1
             self._counters[collection] = nxt
-        self._queue.put(("counter", collection, nxt))
+        self.client.collection("_counters").document(collection).set({"seq": nxt})
         return nxt
 
     def get(self, collection, doc_id):
@@ -202,19 +174,20 @@ class FirestoreBackend:
 
     def set(self, collection, doc_id, data):
         self._ensure_loaded(collection)
+        doc_copy = dict(data)
+        self.client.collection(collection).document(str(doc_id)).set(_encode_doc(doc_copy))
         with self._lock:
             self._seq += 1
             self._touched[(collection, str(doc_id))] = self._seq
-            self._cache[collection][str(doc_id)] = dict(data)
-        self._queue.put(("set", collection, doc_id, dict(data)))
+            self._cache[collection][str(doc_id)] = doc_copy
 
     def delete(self, collection, doc_id):
         self._ensure_loaded(collection)
+        self.client.collection(collection).document(str(doc_id)).delete()
         with self._lock:
             self._seq += 1
             self._touched[(collection, str(doc_id))] = self._seq
             self._cache[collection].pop(str(doc_id), None)
-        self._queue.put(("delete", collection, doc_id))
 
     def all(self, collection):
         self._ensure_loaded(collection)
